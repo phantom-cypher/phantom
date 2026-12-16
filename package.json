@@ -1,0 +1,21 @@
+{
+  "name": "phantom-lang",
+  "version": "0.1.0",
+  "description": "P.H.A.N.T.O.M. — Plain Human Algorithmic Notation That Opens Minds",
+  "type": "module",
+  "bin": {
+    "phantom": "./src/cli.ts"
+  },
+  "scripts": {
+    "start": "node src/cli.ts",
+    "repl": "node src/cli.ts repl",
+    "playground": "node src/cli.ts playground",
+    "build:offline": "node scripts/build_offline.ts",
+    "build:exe": "node scripts/build_exe.ts",
+    "build:vscode": "node scripts/build_vscode.ts",
+    "test": "node --test tests/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

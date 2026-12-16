@@ -1,0 +1,103 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "P.H.A.N.T.O.M.",
+  "scopeName": "source.phantom",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string-double" },
+    { "include": "#string-single" },
+    { "include": "#number" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#builtins" },
+    { "include": "#booleans" },
+    { "include": "#operators" },
+    { "include": "#function-call" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.number-sign.phantom",
+      "match": "#.*$"
+    },
+    "string-double": {
+      "name": "string.quoted.double.phantom",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.phantom",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.embedded.line.phantom",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.phantom" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.phantom" } },
+          "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "string-single": {
+      "name": "string.quoted.single.phantom",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        {
+          "name": "constant.character.escape.phantom",
+          "match": "\\\\."
+        },
+        {
+          "name": "meta.embedded.line.phantom",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.phantom" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.phantom" } },
+          "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "number": {
+      "name": "constant.numeric.phantom",
+      "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b"
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.phantom",
+          "match": "\\b(if|elif|else|when|otherwise|while|for|repeat|times|in|to|return|break|continue|try|catch|import)\\b"
+        },
+        {
+          "name": "keyword.declaration.phantom",
+          "match": "\\b(let|fn|record|of)\\b"
+        },
+        {
+          "name": "keyword.operator.logical.phantom",
+          "match": "\\b(and|or|not|is|at\\s+least|at\\s+most)\\b"
+        }
+      ]
+    },
+    "types": {
+      "name": "support.type.phantom",
+      "match": "\\b(whole|decimal|text|bool|flag|void|nothing|int|float|str|list|dict)\\b"
+    },
+    "builtins": {
+      "name": "support.function.builtin.phantom",
+      "match": "\\b(print|ask|len|push|pop|range|random|round|min|max|split|join|trim|upper|lower|contains|has_key|keys|values|remove|clear_screen|draw_rect|draw_circle|draw_line|draw_text|wait|key_down|type_of|clock)\\b"
+    },
+    "booleans": {
+      "name": "constant.language.boolean.phantom",
+      "match": "\\b(true|false)\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.phantom",
+      "match": "(->|==|!=|<=|>=|<|>|=|\\+|-|\\*|/|%)"
+    },
+    "function-call": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": { "name": "entity.name.function.phantom" }
+      }
+    }
+  }
+}

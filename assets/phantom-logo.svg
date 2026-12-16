@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="P.H.A.N.T.O.M. Logo">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e1b4b" />
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="ghostGrad" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded emblem background -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)" stroke="url(#rimGrad)" stroke-width="4" />
+
+  <!-- Subtle glowing aura -->
+  <circle cx="64" cy="62" r="38" fill="#38bdf8" opacity="0.10" />
+
+  <!-- Friendly Phantom silhouette -->
+  <path
+    d="M64 22 C42 22 28 37 28 59 L28 98 C28 102 33 104 36 101 L45 93 C47 91 50 91 52 93 L61 101 C63 103 65 103 67 101 L76 93 C78 91 81 91 83 93 L92 101 C95 104 100 102 100 98 L100 59 C100 37 86 22 64 22 Z"
+    fill="url(#ghostGrad)"
+  />
+
+  <!-- Dark visor band -->
+  <rect x="38" y="47" width="52" height="22" rx="11" fill="#0f172a" />
+
+  <!-- Glowing code eyes: <  > -->
+  <path d="M55 53 L47 58 L55 63" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M73 53 L81 58 L73 63" fill="none" stroke="#818cf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Accent spark -->
+  <circle cx="96" cy="28" r="4" fill="#34d399" />
+</svg>

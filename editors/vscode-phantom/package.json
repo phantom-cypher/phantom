@@ -1,0 +1,52 @@
+{
+  "name": "phantom-lang",
+  "displayName": "P.H.A.N.T.O.M. Language",
+  "description": "Live static type checking, hover docs, autocomplete, syntax highlighting, and student snippets for P.H.A.N.T.O.M. (.ph)",
+  "version": "0.2.0",
+  "publisher": "phantom-lang",
+  "license": "MIT",
+  "icon": "icon.png",
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:phantom"
+  ],
+  "galleryBanner": {
+    "color": "#0f172a",
+    "theme": "dark"
+  },
+  "keywords": [
+    "phantom",
+    "programming-language",
+    "education",
+    "students",
+    "syntax-highlighting",
+    "intellisense"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Programming Languages", "Linters", "Snippets"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "phantom",
+        "aliases": ["Phantom", "P.H.A.N.T.O.M.", "phantom"],
+        "extensions": [".ph"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "phantom",
+        "scopeName": "source.phantom",
+        "path": "./syntaxes/phantom.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "phantom",
+        "path": "./snippets/phantom.code-snippets"
+      }
+    ]
+  }
+}

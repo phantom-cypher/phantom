@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>P.H.A.N.T.O.M. Playground — Learn at Your Own Pace</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='28' fill='%230f172a' stroke='%2338bdf8' stroke-width='6'/%3E%3Cpath d='M64 22C42 22 28 37 28 59v39c0 4 5 6 8 3l9-8c2-2 5-2 7 0l9 8c2 2 4 2 6 0l9-8c2-2 5-2 7 0l9 8c3 3 8 1 8-3V59c0-22-14-37-36-37z' fill='%23e0f2fe'/%3E%3Crect x='38' y='47' width='52' height='22' rx='11' fill='%230f172a'/%3E%3Cpath d='M55 53l-8 5 8 5M73 53l8 5-8 5' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #34d399;
+      --err: #f87171;
+      --mono: "Cascadia Code", "Fira Code", Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.08rem;
+      letter-spacing: 0.02em;
+      flex-wrap: wrap;
+    }
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.28));
+    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .brand-title {
+      font-size: 1.06rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      background: linear-gradient(90deg, #f8fafc, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-sub {
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.01em;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .progress-bar {
+      width: 110px;
+      height: 7px;
+      background: var(--panel);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--ok), var(--accent));
+      transition: width 0.25s ease;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button {
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      font-weight: 600;
+      border-radius: 8px;
+      padding: 7px 13px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      transition: transform 0.06s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #0b1120;
+      border: none;
+    }
+    button.stop-btn {
+      border-color: rgba(248, 113, 113, 0.5);
+      color: var(--err);
+    }
+    button.done-btn.completed {
+      border-color: var(--ok);
+      color: var(--ok);
+      background: rgba(52, 211, 153, 0.12);
+    }
+    .lessons {
+      display: flex;
+      gap: 8px;
+      padding: 10px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .lesson-pill {
+      white-space: nowrap;
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--panel-alt);
+    }
+    .lesson-pill.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .lesson-pill.completed::after {
+      content: " ✓";
+      color: var(--ok);
+    }
+    .goal-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 20px;
+      background: rgba(56, 189, 248, 0.07);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.86rem;
+      flex-wrap: wrap;
+    }
+    .goal-banner strong { color: var(--accent); }
+    .goal-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 14px;
+      padding: 14px 20px 20px;
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 360px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--panel-alt);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+      gap: 8px;
+    }
+    textarea {
+      width: 100%;
+      flex: 1;
+      background: transparent;
+      color: var(--text);
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 0.94rem;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+    .canvas-card {
+      flex: 0 0 auto;
+    }
+    .canvas-card.hidden {
+      display: none;
+    }
+    .canvas-wrap {
+      padding: 10px;
+      display: flex;
+      justify-content: center;
+      background: #0b1120;
+    }
+    canvas#stage {
+      width: 100%;
+      max-width: 420px;
+      height: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+    }
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .inputs-card {
+      min-height: 110px;
+      flex: 0 0 auto;
+    }
+    .inputs-card textarea {
+      min-height: 62px;
+      font-size: 0.86rem;
+    }
+    .small-btn {
+      font-size: 0.76rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+    .output-body {
+      flex: 1;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .term-line {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .term-line.user-echo {
+      color: var(--accent);
+    }
+    .term-prompt-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+    .term-prompt-label {
+      color: var(--accent);
+      font-weight: 600;
+      white-space: pre-wrap;
+    }
+    .term-prompt-input {
+      flex: 1;
+      min-width: 80px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    .term-prompt-input:focus {
+      border-color: var(--accent);
+    }
+    .status-ok { color: var(--ok); }
+    .status-err { color: var(--err); }
+    .hint { color: var(--muted); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="P.H.A.N.T.O.M. Logo">
+        <defs>
+          <linearGradient id="phBg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0f172a" />
+            <stop offset="100%" stop-color="#1e1b4b" />
+          </linearGradient>
+          <linearGradient id="phRim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38bdf8" />
+            <stop offset="100%" stop-color="#818cf8" />
+          </linearGradient>
+          <linearGradient id="phGhost" x1="0" y1="0" x2="0.2" y2="1">
+            <stop offset="0%" stop-color="#f8fafc" />
+            <stop offset="100%" stop-color="#bae6fd" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#phBg)" stroke="url(#phRim)" stroke-width="4" />
+        <path d="M64 22 C42 22 28 37 28 59 L28 98 C28 102 33 104 36 101 L45 93 C47 91 50 91 52 93 L61 101 C63 103 65 103 67 101 L76 93 C78 91 81 91 83 93 L92 101 C95 104 100 102 100 98 L100 59 C100 37 86 22 64 22 Z" fill="url(#phGhost)" />
+        <rect x="38" y="47" width="52" height="22" rx="11" fill="#0f172a" />
+        <path d="M55 53 L47 58 L55 63" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M73 53 L81 58 L73 63" fill="none" stroke="#818cf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="96" cy="28" r="4" fill="#34d399" />
+      </svg>
+      <div class="brand-text">
+        <span class="brand-title">P.H.A.N.T.O.M. Playground</span>
+        <span class="brand-sub">Plain Human Algorithmic Notation That Opens Minds</span>
+      </div>
+      <span id="modeBadge" class="badge">Self-Paced</span>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <span id="progressText">0 / 0 done</span>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="hint">Ctrl+Enter to Run</span>
+      <button id="toggleCanvasBtn" type="button">Canvas</button>
+      <button id="checkBtn" type="button">Check Types</button>
+      <button id="stopBtn" class="stop-btn" type="button" disabled>Stop</button>
+      <button id="runBtn" class="primary" type="button">Run &#9654;</button>
+    </div>
+  </header>
+
+  <div class="lessons" id="lessons"></div>
+
+  <div class="goal-banner">
+    <div><strong>Try it:</strong> <span id="lessonGoal">Pick a lesson above to begin.</span></div>
+    <div class="goal-actions">
+      <button id="completeBtn" class="done-btn" type="button">Mark Complete</button>
+      <button id="resetBtn" type="button">Reset Lesson</button>
+      <button id="downloadBtn" type="button">Save .ph</button>
+    </div>
+  </div>
+
+  <main>
+    <section class="card">
+      <div class="card-header">
+        <span id="lessonTitle">editor.ph</span>
+        <span id="lessonDesc">Write Phantom code below</span>
+      </div>
+      <textarea id="code" spellcheck="false" aria-label="Phantom code editor"></textarea>
+    </section>
+
+    <div class="right-col">
+      <section id="canvasCard" class="card canvas-card hidden">
+        <div class="card-header">
+          <span>2D Canvas (420 &times; 240)</span>
+          <span class="hint">Use Arrow keys / WASD for games</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="stage" width="420" height="240"></canvas>
+        </div>
+      </section>
+
+      <section class="card" style="flex: 1;">
+        <div class="card-header">
+          <span>Interactive Terminal</span>
+          <span id="statusText">Ready</span>
+        </div>
+        <div id="output" class="output-body">Click "Run" to start—programs using ask() will prompt you right here!</div>
+      </section>
+
+      <section class="card inputs-card">
+        <div class="card-header">
+          <span>Auto-Answer Queue (optional)</span>
+          <button id="demoInputsBtn" class="small-btn" type="button">Fill Demo Answers</button>
+        </div>
+        <textarea id="inputs" spellcheck="false" placeholder="Leave blank to type answers interactively above, or put pre-filled answers one per line..."></textarea>
+      </section>
+    </div>
+  </main>
+
+  <!--PHANTOM_OFFLINE_RUNTIME-->
+
+  <script>
+    const codeEl = document.getElementById("code");
+    const inputsEl = document.getElementById("inputs");
+    const outputEl = document.getElementById("output");
+    const statusEl = document.getElementById("statusText");
+    const lessonsEl = document.getElementById("lessons");
+    const lessonTitleEl = document.getElementById("lessonTitle");
+    const lessonDescEl = document.getElementById("lessonDesc");
+    const lessonGoalEl = document.getElementById("lessonGoal");
+    const modeBadgeEl = document.getElementById("modeBadge");
+    const progressFillEl = document.getElementById("progressFill");
+    const progressTextEl = document.getElementById("progressText");
+    const completeBtn = document.getElementById("completeBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const demoInputsBtn = document.getElementById("demoInputsBtn");
+    const runBtn = document.getElementById("runBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const checkBtn = document.getElementById("checkBtn");
+    const toggleCanvasBtn = document.getElementById("toggleCanvasBtn");
+    const canvasCard = document.getElementById("canvasCard");
+    const canvasEl = document.getElementById("stage");
+    const ctx = canvasEl.getContext("2d");
+    const heldKeys = new Set();
+
+    window.addEventListener("keydown", (e) => {
+      heldKeys.add(e.key);
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key) && document.activeElement !== codeEl && document.activeElement !== inputsEl) {
+        e.preventDefault();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      heldKeys.delete(e.key);
+    });
+
+    toggleCanvasBtn.addEventListener("click", () => {
+      canvasCard.classList.toggle("hidden");
+    });
+
+    const canvasDriver = {
+      _reveal() {
+        canvasCard.classList.remove("hidden");
+      },
+      clear(color) {
+        this._reveal();
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+      },
+      rect(x, y, w, h, color) {
+        this._reveal();
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, w, h);
+      },
+      circle(x, y, r, color) {
+        this._reveal();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      },
+      line(x1, y1, x2, y2, color) {
+        this._reveal();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      },
+      text(x, y, msg, color) {
+        this._reveal();
+        ctx.fillStyle = color;
+        ctx.font = "bold 16px system-ui, sans-serif";
+        ctx.fillText(msg, x, y);
+      },
+      isKeyDown(key) {
+        return heldKeys.has(key);
+      },
+    };
+
+    const COMPLETED_KEY = "phantom.completed.v1";
+    const LAST_LESSON_KEY = "phantom.lastLesson.v1";
+    const isStandaloneFile = window.location.protocol === "file:";
+
+    modeBadgeEl.textContent = isStandaloneFile ? "100% Offline" : "Interactive";
+
+    let examples = [];
+    let activeLesson = null;
+    let activeAbort = null;
+    let activeAskReject = null;
+    let completed = new Set();
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(COMPLETED_KEY) || "[]");
+      if (Array.isArray(saved)) completed = new Set(saved);
+    } catch {}
+
+    function saveCompleted() {
+      try {
+        localStorage.setItem(COMPLETED_KEY, JSON.stringify([...completed]));
+      } catch {}
+    }
+
+    function codeStorageKey(id) {
+      return `phantom.code.v1.${id}`;
+    }
+
+    function updateProgressUI() {
+      const total = examples.length;
+      const done = examples.filter((ex) => completed.has(ex.id)).length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      progressFillEl.style.width = `${pct}%`;
+      progressTextEl.textContent = `${done} / ${total} done`;
+
+      document.querySelectorAll(".lesson-pill").forEach((btn) => {
+        btn.classList.toggle("completed", completed.has(btn.dataset.id));
+        btn.classList.toggle("active", activeLesson && btn.dataset.id === activeLesson.id);
+      });
+
+      if (activeLesson) {
+        const isDone = completed.has(activeLesson.id);
+        completeBtn.classList.toggle("completed", isDone);
+        completeBtn.textContent = isDone ? "Completed ✓" : "Mark Complete";
+        demoInputsBtn.disabled = !(activeLesson.sampleInputs && activeLesson.sampleInputs.length > 0);
+      }
+    }
+
+    function stopRunning() {
+      if (activeAbort) {
+        activeAbort.aborted = true;
+      }
+      if (activeAskReject) {
+        const rej = activeAskReject;
+        activeAskReject = null;
+        rej(new Error("Program stopped."));
+      }
+    }
+
+    function selectExample(ex) {
+      stopRunning();
+      activeLesson = ex;
+      let savedCode = null;
+      try {
+        savedCode = localStorage.getItem(codeStorageKey(ex.id));
+        localStorage.setItem(LAST_LESSON_KEY, ex.id);
+      } catch {}
+      codeEl.value = savedCode !== null ? savedCode : ex.code;
+      inputsEl.value = "";
+      lessonTitleEl.textContent = ex.title;
+      lessonDescEl.textContent = ex.description;
+      lessonGoalEl.textContent = ex.goal || ex.description;
+      statusEl.textContent = "Ready";
+      statusEl.className = "";
+      outputEl.textContent = 'Click "Run" to start—programs using ask() will prompt you right here!';
+      outputEl.className = "output-body";
+      updateProgressUI();
+    }
+
+    codeEl.addEventListener("input", () => {
+      if (!activeLesson) return;
+      try {
+        localStorage.setItem(codeStorageKey(activeLesson.id), codeEl.value);
+      } catch {}
+    });
+
+    completeBtn.addEventListener("click", () => {
+      if (!activeLesson) return;
+      if (completed.has(activeLesson.id)) {
+        completed.delete(activeLesson.id);
+      } else {
+        completed.add(activeLesson.id);
+      }
+      saveCompleted();
+      updateProgressUI();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      if (!activeLesson) return;
+      stopRunning();
+      codeEl.value = activeLesson.code;
+      inputsEl.value = "";
+      try {
+        localStorage.removeItem(codeStorageKey(activeLesson.id));
+      } catch {}
+      statusEl.textContent = "Reset to starter code";
+      statusEl.className = "";
+    });
+
+    demoInputsBtn.addEventListener("click", () => {
+      if (!activeLesson || !activeLesson.sampleInputs) return;
+      inputsEl.value = activeLesson.sampleInputs.join("\n");
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const filename = activeLesson ? `${activeLesson.id}.ph` : "program.ph";
+      const blob = new Blob([codeEl.value], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    function appendTerminalLine(text, extraClass = "") {
+      const div = document.createElement("div");
+      div.className = `term-line ${extraClass}`.trim();
+      div.textContent = text;
+      outputEl.appendChild(div);
+      outputEl.scrollTop = outputEl.scrollHeight;
+    }
+
+    function promptInTerminal(label) {
+      return new Promise((resolvePrompt, rejectPrompt) => {
+        activeAskReject = rejectPrompt;
+        const row = document.createElement("div");
+        row.className = "term-prompt-row";
+
+        const labelSpan = document.createElement("span");
+        labelSpan.className = "term-prompt-label";
+        labelSpan.textContent = label || "> ";
+
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "term-prompt-input";
+        input.placeholder = "Type answer & press Enter...";
+
+        const sendBtn = document.createElement("button");
+        sendBtn.type = "button";
+        sendBtn.className = "small-btn primary";
+        sendBtn.textContent = "Send";
+
+        const submit = () => {
+          const val = input.value;
+          activeAskReject = null;
+          row.remove();
+          appendTerminalLine(`${label || "> "}${val}`, "user-echo");
+          resolvePrompt(val);
+        };
+
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            submit();
+          }
+        });
+        sendBtn.addEventListener("click", submit);
+
+        row.appendChild(labelSpan);
+        row.appendChild(input);
+        row.appendChild(sendBtn);
+        outputEl.appendChild(row);
+        outputEl.scrollTop = outputEl.scrollHeight;
+        input.focus();
+      });
+    }
+
+    function setRunningState(running) {
+      runBtn.disabled = running;
+      checkBtn.disabled = running;
+      stopBtn.disabled = !running;
+    }
+
+    async function runCheck() {
+      stopRunning();
+      statusEl.textContent = "Checking...";
+      statusEl.className = "";
+      outputEl.innerHTML = "";
+
+      const data = window.PhantomOffline.check(codeEl.value);
+      if (data.ok) {
+        statusEl.textContent = "Type check passed";
+        statusEl.className = "status-ok";
+        appendTerminalLine(data.message, "status-ok");
+      } else {
+        statusEl.textContent = data.phase || "Error";
+        statusEl.className = "status-err";
+        appendTerminalLine(data.formatted || data.message || "Unknown error", "status-err");
+      }
+    }
+
+    async function runProgram() {
+      stopRunning();
+      const abortCtrl = { aborted: false };
+      activeAbort = abortCtrl;
+      setRunningState(true);
+      statusEl.textContent = "Running...";
+      statusEl.className = "";
+      outputEl.innerHTML = "";
+      outputEl.className = "output-body";
+
+      const inputs = inputsEl.value.length > 0 ? inputsEl.value.split(/\r?\n/) : [];
+      let printedAnything = false;
+
+      try {
+        const data = await window.PhantomOffline.run(codeEl.value, {
+          inputs,
+          canvas: canvasDriver,
+          shouldAbort: () => abortCtrl.aborted,
+          onPrint(line) {
+            printedAnything = true;
+            appendTerminalLine(line);
+          },
+          async onAsk(promptLabel) {
+            printedAnything = true;
+            statusEl.textContent = "Waiting for your input...";
+            const answer = await promptInTerminal(promptLabel);
+            statusEl.textContent = "Running...";
+            return answer;
+          },
+        });
+
+        if (data.ok) {
+          statusEl.textContent = "Finished";
+          statusEl.className = "status-ok";
+          if (!printedAnything) {
+            appendTerminalLine("(Program finished with no printed output)", "hint");
+          }
+        } else {
+          statusEl.textContent = data.phase || "Error";
+          statusEl.className = "status-err";
+          appendTerminalLine(data.formatted || data.message || "Unknown error", "status-err");
+        }
+      } catch (err) {
+        statusEl.textContent = "Stopped";
+        statusEl.className = "status-err";
+        appendTerminalLine(String(err.message || err), "status-err");
+      } finally {
+        activeAbort = null;
+        activeAskReject = null;
+        setRunningState(false);
+      }
+    }
+
+    stopBtn.addEventListener("click", stopRunning);
+
+    codeEl.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const start = codeEl.selectionStart;
+        const end = codeEl.selectionEnd;
+        codeEl.value = codeEl.value.slice(0, start) + "    " + codeEl.value.slice(end);
+        codeEl.selectionStart = codeEl.selectionEnd = start + 4;
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        void runProgram();
+      }
+    });
+
+    runBtn.addEventListener("click", () => void runProgram());
+    checkBtn.addEventListener("click", () => void runCheck());
+
+    function initExamples(list) {
+      examples = list || [];
+      examples.forEach((ex) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lesson-pill";
+        btn.dataset.id = ex.id;
+        btn.textContent = ex.title;
+        btn.addEventListener("click", () => selectExample(ex));
+        lessonsEl.appendChild(btn);
+      });
+      let lastId = null;
+      try {
+        lastId = localStorage.getItem(LAST_LESSON_KEY);
+      } catch {}
+      const starter = examples.find((e) => e.id === lastId) || examples[0];
+      if (starter) selectExample(starter);
+    }
+
+    initExamples(window.PhantomOffline.lessons);
+  </script>
+</body>
+</html>
