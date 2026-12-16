@@ -6,6 +6,7 @@
     { "include": "#comment" },
     { "include": "#string-double" },
     { "include": "#string-single" },
+    { "include": "#declarations" },
     { "include": "#number" },
     { "include": "#keywords" },
     { "include": "#types" },
@@ -54,6 +55,24 @@
           "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.phantom" } },
           "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.phantom" } },
           "patterns": [{ "include": "$self" }]
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.phantom" },
+            "2": { "name": "entity.name.function.phantom" }
+          }
+        },
+        {
+          "match": "\\b(record)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.phantom" },
+            "2": { "name": "entity.name.type.class.phantom" }
+          }
         }
       ]
     },

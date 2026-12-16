@@ -176,6 +176,25 @@ function activate(context) {
       },
     }),
   );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand("phantom.newFile", async () => {
+      const doc = await vscode.workspace.openTextDocument({
+        language: "phantom",
+        content: '# New P.H.A.N.T.O.M. program\nlet name = trim(ask("What is your name? "))\nprint("Hello, {name}!")\n',
+      });
+      await vscode.window.showTextDocument(doc);
+    }),
+    vscode.commands.registerCommand("phantom.runFile", async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      await editor.document.save();
+      const filePath = editor.document.fileName;
+      const terminal = vscode.window.activeTerminal || vscode.window.createTerminal("P.H.A.N.T.O.M.");
+      terminal.show();
+      terminal.sendText(`phantom run "${filePath}"`);
+    }),
+  );
 }
 
 function deactivate() {}

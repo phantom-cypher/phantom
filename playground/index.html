@@ -211,6 +211,55 @@
       color: var(--muted);
       gap: 8px;
     }
+    .editor-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    pre#codeHighlight,
+    textarea#code {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 14px;
+      font-family: var(--mono);
+      font-size: 0.94rem;
+      line-height: 1.55;
+      tab-size: 4;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow: auto;
+      border: none;
+      outline: none;
+    }
+    pre#codeHighlight {
+      pointer-events: none;
+      color: var(--text);
+      background: transparent;
+    }
+    textarea#code {
+      resize: none;
+      background: transparent;
+      color: transparent;
+      caret-color: var(--accent);
+      -webkit-text-fill-color: transparent;
+    }
+    textarea#code::selection {
+      background: rgba(56, 189, 248, 0.28);
+      -webkit-text-fill-color: transparent;
+    }
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-string { color: #86efac; }
+    .tok-interp { color: #fde047; }
+    .tok-number { color: #fdba74; }
+    .tok-keyword { color: #c084fc; font-weight: 600; }
+    .tok-type { color: #38bdf8; }
+    .tok-builtin { color: #60a5fa; }
+    .tok-bool { color: #f472b6; font-weight: 600; }
+    .tok-op { color: #94a3b8; }
     textarea {
       width: 100%;
       flex: 1;
@@ -378,7 +427,10 @@
         <span id="lessonTitle">editor.ph</span>
         <span id="lessonDesc">Write Phantom code below</span>
       </div>
-      <textarea id="code" spellcheck="false" aria-label="Phantom code editor"></textarea>
+      <div class="editor-wrap">
+        <pre id="codeHighlight" aria-hidden="true"></pre>
+        <textarea id="code" spellcheck="false" aria-label="Phantom code editor"></textarea>
+      </div>
     </section>
 
     <div class="right-col">
@@ -414,6 +466,7 @@
 
   <script>
     const codeEl = document.getElementById("code");
+    const highlightEl = document.getElementById("codeHighlight");
     const inputsEl = document.getElementById("inputs");
     const outputEl = document.getElementById("output");
     const statusEl = document.getElementById("statusText");
@@ -550,6 +603,132 @@
       }
     }
 
+    const HL_KEYWORDS = new Set([
+      "let", "fn", "record", "import", "if", "elif", "else", "when", "is", "otherwise",
+      "while", "for", "repeat", "times", "in", "to", "try", "catch", "return", "break",
+      "continue", "and", "or", "not", "of", "at", "least", "most"
+    ]);
+    const HL_TYPES = new Set(["whole", "decimal", "text", "bool", "flag", "void", "nothing", "int", "float", "str", "list", "dict"]);
+    const HL_BOOLS = new Set(["true", "false"]);
+    const HL_BUILTINS = new Set([
+      "print", "ask", "len", "push", "pop", "range", "random", "round", "min", "max",
+      "split", "join", "trim", "upper", "lower", "contains", "has_key", "keys", "values",
+      "remove", "clear_screen", "draw_rect", "draw_circle", "draw_line", "draw_text",
+      "wait", "key_down", "type_of", "clock"
+    ]);
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function highlightPhantom(src) {
+      let out = "";
+      let i = 0;
+      const len = src.length;
+      while (i < len) {
+        const ch = src[i];
+        if (ch === "#") {
+          let end = src.indexOf("\n", i);
+          if (end === -1) end = len;
+          out += `<span class="tok-comment">${escapeHtml(src.slice(i, end))}</span>`;
+          i = end;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          const quote = ch;
+          let j = i + 1;
+          let seg = quote;
+          while (j < len && src[j] !== "\n") {
+            if (src[j] === "\\" && j + 1 < len) {
+              seg += src[j] + src[j + 1];
+              j += 2;
+              continue;
+            }
+            if (src[j] === "{") {
+              out += `<span class="tok-string">${escapeHtml(seg)}</span>`;
+              seg = "";
+              let k = j + 1;
+              let depth = 0;
+              while (k < len && src[k] !== "\n") {
+                if (src[k] === "{") depth++;
+                else if (src[k] === "}") {
+                  if (depth === 0) break;
+                  depth--;
+                }
+                k++;
+              }
+              if (k < len && src[k] === "}") {
+                out += `<span class="tok-interp">${escapeHtml(src.slice(j, k + 1))}</span>`;
+                j = k + 1;
+                continue;
+              }
+              out += `<span class="tok-interp">${escapeHtml(src.slice(j, k))}</span>`;
+              j = k;
+              continue;
+            }
+            seg += src[j];
+            if (src[j] === quote) {
+              j++;
+              break;
+            }
+            j++;
+          }
+          if (seg) out += `<span class="tok-string">${escapeHtml(seg)}</span>`;
+          i = j;
+          continue;
+        }
+        if (ch >= "0" && ch <= "9") {
+          let j = i + 1;
+          while (j < len && ((src[j] >= "0" && src[j] <= "9") || (src[j] === "." && src[j + 1] >= "0" && src[j + 1] <= "9"))) {
+            j++;
+          }
+          out += `<span class="tok-number">${escapeHtml(src.slice(i, j))}</span>`;
+          i = j;
+          continue;
+        }
+        if ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch === "_") {
+          let j = i + 1;
+          while (j < len && ((src[j] >= "a" && src[j] <= "z") || (src[j] >= "A" && src[j] <= "Z") || (src[j] >= "0" && src[j] <= "9") || src[j] === "_")) {
+            j++;
+          }
+          const word = src.slice(i, j);
+          if (HL_KEYWORDS.has(word)) {
+            out += `<span class="tok-keyword">${escapeHtml(word)}</span>`;
+          } else if (HL_BOOLS.has(word)) {
+            out += `<span class="tok-bool">${escapeHtml(word)}</span>`;
+          } else if (HL_TYPES.has(word)) {
+            out += `<span class="tok-type">${escapeHtml(word)}</span>`;
+          } else if (HL_BUILTINS.has(word)) {
+            out += `<span class="tok-builtin">${escapeHtml(word)}</span>`;
+          } else {
+            out += escapeHtml(word);
+          }
+          i = j;
+          continue;
+        }
+        if ("=+-*/%<>!:".includes(ch)) {
+          out += `<span class="tok-op">${escapeHtml(ch)}</span>`;
+          i++;
+          continue;
+        }
+        out += escapeHtml(ch);
+        i++;
+      }
+      if (src.endsWith("\n")) out += "\n";
+      return out;
+    }
+
+    function syncEditorHighlight() {
+      highlightEl.innerHTML = highlightPhantom(codeEl.value);
+      highlightEl.scrollTop = codeEl.scrollTop;
+      highlightEl.scrollLeft = codeEl.scrollLeft;
+    }
+
+    codeEl.addEventListener("scroll", () => {
+      highlightEl.scrollTop = codeEl.scrollTop;
+      highlightEl.scrollLeft = codeEl.scrollLeft;
+    });
+
     function selectExample(ex) {
       stopRunning();
       activeLesson = ex;
@@ -559,6 +738,7 @@
         localStorage.setItem(LAST_LESSON_KEY, ex.id);
       } catch {}
       codeEl.value = savedCode !== null ? savedCode : ex.code;
+      syncEditorHighlight();
       inputsEl.value = "";
       lessonTitleEl.textContent = ex.title;
       lessonDescEl.textContent = ex.description;
@@ -571,6 +751,7 @@
     }
 
     codeEl.addEventListener("input", () => {
+      syncEditorHighlight();
       if (!activeLesson) return;
       try {
         localStorage.setItem(codeStorageKey(activeLesson.id), codeEl.value);
@@ -592,6 +773,7 @@
       if (!activeLesson) return;
       stopRunning();
       codeEl.value = activeLesson.code;
+      syncEditorHighlight();
       inputsEl.value = "";
       try {
         localStorage.removeItem(codeStorageKey(activeLesson.id));
@@ -755,6 +937,7 @@
         const end = codeEl.selectionEnd;
         codeEl.value = codeEl.value.slice(0, start) + "    " + codeEl.value.slice(end);
         codeEl.selectionStart = codeEl.selectionEnd = start + 4;
+        syncEditorHighlight();
       } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         void runProgram();

@@ -8,7 +8,9 @@
   "icon": "icon.png",
   "main": "./extension.js",
   "activationEvents": [
-    "onLanguage:phantom"
+    "onLanguage:phantom",
+    "onCommand:phantom.newFile",
+    "onCommand:phantom.runFile"
   ],
   "galleryBanner": {
     "color": "#0f172a",
@@ -27,6 +29,26 @@
   },
   "categories": ["Programming Languages", "Linters", "Snippets"],
   "contributes": {
+    "commands": [
+      {
+        "command": "phantom.newFile",
+        "title": "P.H.A.N.T.O.M.: New .ph File"
+      },
+      {
+        "command": "phantom.runFile",
+        "title": "P.H.A.N.T.O.M.: Run File",
+        "icon": "$(play)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "phantom.runFile",
+          "when": "resourceLangId == phantom",
+          "group": "navigation"
+        }
+      ]
+    },
     "languages": [
       {
         "id": "phantom",
