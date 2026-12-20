@@ -457,6 +457,7 @@
     <div class="actions">
       <span class="hint">Ctrl+Enter to Run</span>
       <button id="toggleCanvasBtn" type="button">Canvas</button>
+      <button id="formatBtn" type="button">Format</button>
       <button id="checkBtn" type="button">Check Types</button>
       <button id="stopBtn" class="stop-btn" type="button" disabled>Stop</button>
       <button id="runBtn" class="primary" type="button">Run &#9654;</button>
@@ -468,6 +469,7 @@
   <div class="goal-banner">
     <div><strong>Try it:</strong> <span id="lessonGoal">Pick a lesson above to begin.</span></div>
     <div class="goal-actions">
+      <button id="challengeBtn" class="done-btn" type="button">Check Challenge &#9733;</button>
       <button id="completeBtn" class="done-btn" type="button">Mark Complete</button>
       <button id="resetBtn" type="button">Reset Lesson</button>
       <button id="downloadBtn" type="button">Save .ph</button>
@@ -2080,6 +2082,8 @@ const BUILTIN_NAMES = [
   "round",
   "min",
   "max",
+  "abs",
+  "sqrt",
   "split",
   "join",
   "trim",
@@ -2090,6 +2094,8 @@ const BUILTIN_NAMES = [
   "keys",
   "values",
   "remove",
+  "read_file",
+  "write_file",
   "clear_screen",
   "draw_rect",
   "draw_circle",
@@ -3223,6 +3229,39 @@ class TypeChecker {
         }
         return leftT;
       }
+      case "abs": {
+        checkArgCount(1);
+        const t = this.checkExpr(args[0] , env);
+        if (t.kind !== "int" && t.kind !== "float") {
+          throw new PhantomError("TypeError", `'abs' requires 'whole' or 'decimal', got '${formatType(t)}'.`, args[0] .span);
+        }
+        return t;
+      }
+      case "sqrt": {
+        checkArgCount(1);
+        const t = this.checkExpr(args[0] , env);
+        if (t.kind !== "int" && t.kind !== "float") {
+          throw new PhantomError("TypeError", `'sqrt' requires 'whole' or 'decimal', got '${formatType(t)}'.`, args[0] .span);
+        }
+        return T_FLOAT;
+      }
+      case "read_file": {
+        checkArgCount(1);
+        const p = this.checkExpr(args[0] , env, T_STR);
+        if (!typesEqual(p, T_STR)) {
+          throw new PhantomError("TypeError", `'read_file' expects path 'text', got '${formatType(p)}'.`, args[0] .span);
+        }
+        return T_STR;
+      }
+      case "write_file": {
+        checkArgCount(2);
+        const p = this.checkExpr(args[0] , env, T_STR);
+        const c = this.checkExpr(args[1] , env, T_STR);
+        if (!typesEqual(p, T_STR) || !typesEqual(c, T_STR)) {
+          throw new PhantomError("TypeError", `'write_file' expects (text, text).`, span);
+        }
+        return T_VOID;
+      }
       case "split": {
         checkArgCount(2);
         const strT = this.checkExpr(args[0] , env);
@@ -3712,11 +3751,17 @@ function formatRuntimeValue(val              )         {
                                    
  
 
+                             
+                                 
+                                                 
+ 
+
                                      
                                   
                                         
                                                            
                         
+                     
                    
                               
                                           
@@ -3842,6 +3887,47 @@ function createGlobalRuntimeEnv(options                     = {})             {
   };
   register("min", minOrMax(true));
   register("max", minOrMax(false));
+
+  register("abs", (args) => {
+    const val = args[0] ;
+    if (val.kind === "int") return { kind: "int", value: Math.abs(val.value) };
+    if (val.kind === "float") return { kind: "float", value: Math.abs(val.value) };
+    return val;
+  });
+
+  register("sqrt", (args, span) => {
+    const val = args[0]                                             ;
+    if (val.value < 0) {
+      throw new PhantomError("RuntimeError", `Cannot take square root of negative number (${val.value}).`, span);
+    }
+    return { kind: "float", value: Math.sqrt(val.value) };
+  });
+
+  register("read_file", (args, span) => {
+    if (!options.files) {
+      throw new PhantomError("RuntimeError", "File reading is not available in this environment.", span);
+    }
+    const path = (args[0]                                   ).value;
+    try {
+      return { kind: "str", value: options.files.readFile(path) };
+    } catch (err) {
+      throw new PhantomError("RuntimeError", `Could not read file '${path}': ${(err         ).message}`, span);
+    }
+  });
+
+  register("write_file", (args, span) => {
+    if (!options.files) {
+      throw new PhantomError("RuntimeError", "File writing is not available in this environment.", span);
+    }
+    const path = (args[0]                                   ).value;
+    const content = (args[1]                                   ).value;
+    try {
+      options.files.writeFile(path, content);
+      return V_VOID;
+    } catch (err) {
+      throw new PhantomError("RuntimeError", `Could not write file '${path}': ${(err         ).message}`, span);
+    }
+  });
 
   register("split", (args) => {
     const strVal = (args[0]                                   ).value;
@@ -5668,6 +5754,291 @@ class PhantomVM {
 }
 
 
+// === src/formatter.ts ===
+
+function formatCodeSegment(seg        )         {
+  // Normalize multi-char operators, single-char operators, commas, colons, and brackets
+  const tokens           = [];
+  let i = 0;
+
+  while (i < seg.length) {
+    const ch = seg[i] ;
+    if (ch === " " || ch === "\t") {
+      i++;
+      continue;
+    }
+
+    const two = seg.slice(i, i + 2);
+    if (two === "->" || two === "==" || two === "!=" || two === "<=" || two === ">=") {
+      tokens.push(two);
+      i += 2;
+      continue;
+    }
+
+    if ("+-*/%=<>:,()[]{}".includes(ch)) {
+      tokens.push(ch);
+      i++;
+      continue;
+    }
+
+    let word = "";
+    while (i < seg.length && !/[\s+\-*/%=<>:,()[\]{}]/.test(seg[i] )) {
+      word += seg[i] ;
+      i++;
+    }
+    if (word.length > 0) {
+      tokens.push(word);
+    }
+  }
+
+  let out = "";
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const tok = tokens[idx] ;
+    const prev = idx > 0 ? tokens[idx - 1]  : "";
+    const next = idx + 1 < tokens.length ? tokens[idx + 1]  : "";
+
+    const isBinaryOp = (t        ) =>
+      ["+", "*", "/", "%", "=", "==", "!=", "<", "<=", ">", ">=", "->"].includes(t);
+
+    if (tok === "-") {
+      const isUnary =
+        prev === "" ||
+        prev === "(" ||
+        prev === "[" ||
+        prev === "{" ||
+        prev === "," ||
+        prev === ":" ||
+        isBinaryOp(prev) ||
+        ["return", "if", "elif", "while", "when", "is", "and", "or", "not", "to", "in"].includes(prev);
+      if (isUnary) {
+        if (out.length > 0 && !out.endsWith(" ") && !out.endsWith("(") && !out.endsWith("[") && !out.endsWith("{")) {
+          out += " ";
+        }
+        out += "-";
+      } else {
+        out = out.trimEnd() + " - ";
+      }
+      continue;
+    }
+
+    if (isBinaryOp(tok)) {
+      out = out.trimEnd() + ` ${tok} `;
+      continue;
+    }
+
+    if (tok === ",") {
+      out = out.trimEnd() + (next === ")" || next === "]" || next === "}" ? "," : ", ");
+      continue;
+    }
+
+    if (tok === ":") {
+      // Block colon (at end of line) has no space after; type/dict colon has space after
+      out = out.trimEnd() + (next === "" ? ":" : ": ");
+      continue;
+    }
+
+    if (tok === "(" || tok === "[") {
+      // Keep space after keywords or operators before '(' / '[', strip space after function name
+      const needsSpaceBefore =
+        prev !== "" &&
+        (isBinaryOp(prev) ||
+          prev === "," ||
+          prev === ":" ||
+          prev === "return" ||
+          prev === "if" ||
+          prev === "elif" ||
+          prev === "while" ||
+          prev === "and" ||
+          prev === "or" ||
+          prev === "not" ||
+          prev === "in" ||
+          prev === "to" ||
+          prev === "is");
+      if (needsSpaceBefore && !out.endsWith(" ")) {
+        out += " ";
+      }
+      out += tok;
+      continue;
+    }
+
+    if (tok === ")" || tok === "]") {
+      out = out.trimEnd() + tok;
+      continue;
+    }
+
+    if (tok === "{") {
+      if (prev !== "" && !out.endsWith(" ") && !out.endsWith("(") && !out.endsWith("[")) {
+        out += " ";
+      }
+      out += "{";
+      continue;
+    }
+
+    if (tok === "}") {
+      out = out.trimEnd() + "}";
+      continue;
+    }
+
+    if (tok === ".") {
+      out = out.trimEnd() + ".";
+      continue;
+    }
+
+    // Word / number / dot-chained token
+    if (
+      out.length > 0 &&
+      !out.endsWith(" ") &&
+      !out.endsWith("(") &&
+      !out.endsWith("[") &&
+      !out.endsWith("{") &&
+      !out.endsWith(".") &&
+      !(prev === "-" && (idx < 2 || ["(", "[", "{", ",", ":", "=", "==", "!=", "<", "<=", ">", ">=", "+", "*", "/", "%", "->", "return"].includes(tokens[idx - 2] )))
+    ) {
+      if (!tok.startsWith(".")) {
+        out += " ";
+      }
+    }
+    out += tok;
+  }
+
+  return out.trim();
+}
+
+function formatLineContent(raw        )         {
+  // Split line into string literals, code segments, and trailing # comment while preserving strings/comments verbatim
+  let out = "";
+  let i = 0;
+  let codeStart = 0;
+
+  while (i < raw.length) {
+    const ch = raw[i] ;
+    if (ch === "#") {
+      const codePart = formatCodeSegment(raw.slice(codeStart, i));
+      if (codePart.length > 0) {
+        out += (out.length > 0 && !out.endsWith(" ") ? " " : "") + codePart + " ";
+      }
+      out += raw.slice(i).trimEnd();
+      return out.trimEnd();
+    }
+    if (ch === '"' || ch === "'") {
+      const before = formatCodeSegment(raw.slice(codeStart, i));
+      if (before.length > 0) {
+        const needsSpace =
+          out.length > 0 &&
+          !out.endsWith(" ") &&
+          !out.endsWith("(") &&
+          !out.endsWith("[") &&
+          !out.endsWith("{") &&
+          !before.startsWith(":") &&
+          !before.startsWith(",") &&
+          !before.startsWith(")") &&
+          !before.startsWith("]") &&
+          !before.startsWith("}");
+        out += (needsSpace ? " " : "") + before;
+      }
+      if (
+        out.length > 0 &&
+        !out.endsWith(" ") &&
+        !out.endsWith("(") &&
+        !out.endsWith("[") &&
+        !out.endsWith("{")
+      ) {
+        out += " ";
+      }
+      const quote = ch;
+      let j = i + 1;
+      while (j < raw.length) {
+        if (raw[j] === "\\" && j + 1 < raw.length) {
+          j += 2;
+          continue;
+        }
+        if (raw[j] === quote) {
+          j++;
+          break;
+        }
+        j++;
+      }
+      out += raw.slice(i, j);
+      i = j;
+      codeStart = j;
+      // Add space after string if followed by operator/keyword
+      const rest = raw.slice(j).trimStart();
+      if (rest.length > 0 && !rest.startsWith(",") && !rest.startsWith(")") && !rest.startsWith("]") && !rest.startsWith("}") && !rest.startsWith(":")) {
+        out += " ";
+      }
+      continue;
+    }
+    i++;
+  }
+
+  const tail = formatCodeSegment(raw.slice(codeStart));
+  if (tail.length > 0) {
+    const needsSpace =
+      out.length > 0 &&
+      !out.endsWith(" ") &&
+      !out.endsWith("(") &&
+      !out.endsWith("[") &&
+      !out.endsWith("{") &&
+      !tail.startsWith(",") &&
+      !tail.startsWith(")") &&
+      !tail.startsWith("]") &&
+      !tail.startsWith("}") &&
+      !tail.startsWith(":");
+    out += (needsSpace ? " " : "") + tail;
+  }
+  return out.trimEnd();
+}
+
+/**
+ * Formats valid P.H.A.N.T.O.M. source code with consistent 4-space indentation,
+ * clean operator spacing, and preserved comments/strings.
+ */
+function formatSource(source        )         {
+  // Validate syntax first so invalid source is never partially rewritten
+  parse(tokenize(source));
+
+  const lines = source.split(/\r?\n/);
+  const indentStack           = [0];
+  const formatted           = [];
+  let consecutiveBlanks = 0;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (trimmed.length === 0) {
+      if (formatted.length > 0 && consecutiveBlanks === 0) {
+        formatted.push("");
+        consecutiveBlanks = 1;
+      }
+      continue;
+    }
+    consecutiveBlanks = 0;
+
+    let spaces = 0;
+    while (spaces < rawLine.length && rawLine[spaces] === " ") {
+      spaces++;
+    }
+
+    const top = indentStack[indentStack.length - 1] ;
+    if (spaces > top) {
+      indentStack.push(spaces);
+    } else if (spaces < top) {
+      while (indentStack.length > 1 && indentStack[indentStack.length - 1]  > spaces) {
+        indentStack.pop();
+      }
+    }
+
+    const depth = Math.max(0, indentStack.length - 1);
+    const body = formatLineContent(trimmed);
+    formatted.push(`${"    ".repeat(depth)}${body}`);
+  }
+
+  while (formatted.length > 0 && formatted[formatted.length - 1] === "") {
+    formatted.pop();
+  }
+  return formatted.length > 0 ? formatted.join("\n") + "\n" : "";
+}
+
+
 // === src/core.ts ===
 
 
@@ -5730,13 +6101,50 @@ async function runCore(source        , options                 = {})            
 }
 
 
-  const OFFLINE_LESSONS = [{"id":"lesson-1","title":"1. Hello & Ask","description":"Collect user input with ask(), use plain-English types, and {expression} interpolation.","goal":"Click Run and type your name and age right inside the Interactive Terminal!","code":"let name: text = trim(ask(\"What is your name? \"))\nlet age: whole = whole(ask(\"How old are you? \"))\n\nprint(\"Nice to meet you, {name}!\")\nprint(\"Next year you will be {age + 1}.\")","sampleInputs":["Ada","14"]},{"id":"lesson-2","title":"2. Decisions","description":"if / elif / else with natural comparisons: is, is not, at least, at most.","goal":"Change 'score' and see how 'is at least' and 'is' read like plain English.","code":"let score = 88\nlet mode = \"practice\"\n\nif score is 100:\n    print(\"Perfect score!\")\nelif score is at least 80:\n    print(\"Great job! You passed with {score}.\")\nelse:\n    print(\"Keep practicing!\")\n\nif mode is not \"exam\":\n    print(\"Practice mode: unlimited tries!\")","sampleInputs":[]},{"id":"lesson-3","title":"3. Loops & Ranges","description":"repeat N times: and inclusive 'to' ranges like 1 to 5.","goal":"Compute the sum of 1 to 10 and repeat your own cheering message.","code":"repeat 3 times:\n    print(\"Phantom makes loops easy!\")\n\nlet total = 0\nfor n in 1 to 5:\n    total = total + n\nprint(\"Sum of 1 to 5 is {total}\")","sampleInputs":[]},{"id":"lesson-4","title":"4. Functions & When","description":"Typed functions and clean 'when' branching with ranges.","goal":"Add another 'is' branch or test grade_label(75).","code":"fn grade_label(score: whole) -> text:\n    when score:\n        is 90 to 100:\n            return \"A — Awesome!\"\n        is 80 to 89:\n            return \"B — Great job!\"\n        is 70 to 79:\n            return \"C — Good effort!\"\n        otherwise:\n            return \"Keep going!\"\n\nfor s in [95, 82, 74, 58]:\n    print(\"Score {s}: {grade_label(s)}\")","sampleInputs":[]},{"id":"lesson-5","title":"5. Lists & Dicts","description":"list of T, dict of K to V, push, keys, and contains.","goal":"Add a new subject to 'points' and check it with has_key().","code":"let points: dict of text to whole = {\n    \"math\": 95,\n    \"science\": 90\n}\npoints[\"coding\"] = 100\n\nfor subject in keys(points):\n    print(\"{upper(subject)}: {points[subject]}\")\n\nlet tags = split(\"fast,clean,typed\", \",\")\nprint(\"Contains clean? {contains(tags, \"clean\")}\")","sampleInputs":[]},{"id":"lesson-6","title":"6. Records & Try/Catch","description":"Custom record types, module imports, and safe try/catch error handling.","goal":"Try changing 'oops' to '42' inside safe_parse.","code":"import \"math_utils.ph\"\n\nlet ada = Student(\"Ada\", 96)\nprint(\"{ada.name} -> grade {letter_grade(ada.score)}\")\n\ntry:\n    let parsed = whole(\"oops\")\n    print(parsed)\ncatch err:\n    print(\"Safely caught error: {err}\")","sampleInputs":[]},{"id":"project-quiz","title":"Project: Study Quiz","description":"Interactive quiz using records, dicts, and ask().","goal":"Run with the sample answers or leave Inputs blank to answer interactively offline!","code":"# Interactive Student Quiz App in Phantom\n\nrecord Question:\n    prompt: text\n    answer: text\n    topic: text\n\nlet questions: list of Question = [\n    Question(\"What keyword creates a custom data type in Phantom?\", \"record\", \"syntax\"),\n    Question(\"What does 1 to 3 evaluate to? (write as [a, b, c])\", \"[1, 2, 3]\", \"ranges\"),\n    Question(\"Which type holds whole numbers in Phantom?\", \"whole\", \"types\"),\n    Question(\"What keyword handles errors safely alongside 'try'?\", \"catch\", \"safety\")\n]\n\nlet topic_scores: dict of text to whole = {}\nlet correct = 0\n\nprint(\"=== Phantom Study Quiz ===\")\nprint(\"Answer {len(questions)} quick questions!\\n\")\n\nfor q in questions:\n    print(\"[{upper(q.topic)}] {q.prompt}\")\n    let reply = lower(trim(ask(\"Your answer: \")))\n\n    if not has_key(topic_scores, q.topic):\n        topic_scores[q.topic] = 0\n\n    if reply is lower(q.answer):\n        print(\"Correct!\\n\")\n        correct = correct + 1\n        topic_scores[q.topic] = topic_scores[q.topic] + 1\n    else:\n        print(\"Not quite — the answer is '{q.answer}'.\\n\")\n\nprint(\"=== Final Score: {correct} / {len(questions)} ===\")\nfor topic in keys(topic_scores):\n    print(\"  {topic}: {topic_scores[topic]} point(s)\")\n","sampleInputs":["record","[1, 2, 3]","whole","catch"]},{"id":"project-adventure","title":"Project: Adventure","description":"Text adventure game using dict, when, and contains().","goal":"Try exploring the hallway, lab, and rooftop garden!","code":"# Mini Text Adventure Game in Phantom\n\nlet descriptions: dict of text to text = {\n    \"hall\": \"You are in a sunlit school hallway. A door leads 'north' to the Lab.\",\n    \"lab\": \"You are in the Computer Lab! A shiny 'key' sits on a desk. 'south' returns to the Hallway, 'east' goes to the Roof.\",\n    \"roof\": \"You stepped onto the rooftop garden! Fresh air and city views everywhere.\"\n}\n\nlet room = \"hall\"\nlet inventory: list of text = []\n\nprint(\"=== The Phantom School Adventure ===\")\nprint(\"Commands: look, north, south, east, take, bag, quit\\n\")\nprint(descriptions[room])\n\nwhile true:\n    let cmd = lower(trim(ask(\"\\n> \")))\n\n    when cmd:\n        is \"quit\", \"exit\":\n            print(\"Thanks for playing!\")\n            break\n        is \"look\":\n            print(descriptions[room])\n        is \"north\":\n            if room is \"hall\":\n                room = \"lab\"\n                print(descriptions[room])\n            else:\n                print(\"You can't go north from here.\")\n        is \"south\":\n            if room is \"lab\":\n                room = \"hall\"\n                print(descriptions[room])\n            else:\n                print(\"You can't go south from here.\")\n        is \"east\":\n            if room is \"lab\":\n                if contains(inventory, \"key\"):\n                    room = \"roof\"\n                    print(\"You unlock the door with your key!\")\n                    print(descriptions[room])\n                else:\n                    print(\"The roof door is locked. Maybe look around the lab?\")\n            else:\n                print(\"There is no door to the east here.\")\n        is \"take\":\n            if room is \"lab\" and not contains(inventory, \"key\"):\n                push(inventory, \"key\")\n                print(\"You picked up the shiny key!\")\n            else:\n                print(\"Nothing here to take.\")\n        is \"bag\", \"inventory\":\n            if len(inventory) is 0:\n                print(\"Your bag is empty.\")\n            else:\n                print(\"Bag: {join(inventory, \", \")}\")\n        otherwise:\n            print(\"I don't understand '{cmd}'. Try: look, north, south, east, take, bag, quit.\")\n","sampleInputs":["north","take","bag","east","quit"]},{"id":"project-guess","title":"Project: Guess Game","description":"Guess the secret number between 1 and 20.","goal":"Play in the browser offline—leave Inputs blank for popup prompts, or pre-fill guesses.","code":"# Interactive Guess-the-Number Game in Phantom\n\nlet secret = random(1, 20)\nlet tries = 0\nlet won = false\n\nprint(\"I picked a secret number between 1 and 20!\")\nprint(\"You have 5 guesses. Good luck!\")\n\nrepeat 5 times:\n    tries = tries + 1\n    let raw = ask(\"Guess #{tries}: \")\n    let guess = whole(raw)\n\n    if guess is secret:\n        print(\"You got it in {tries} tries! The number was {secret}.\")\n        won = true\n        break\n    elif guess < secret:\n        print(\"Too low!\")\n    else:\n        print(\"Too high!\")\n\nif not won:\n    print(\"Out of guesses! The secret number was {secret}.\")\n","sampleInputs":["10","15","12","8","5"]},{"id":"project-canvas","title":"Project: 2D Bounce Game","description":"2D canvas graphics, animation loop with wait(), and Arrow-key controls.","goal":"Click Run, then click outside the code box and use Left/Right Arrow keys to bounce the ball!","code":"# 2D Bouncing Ball & Interactive Paddle Demo\n# Use Left / Right Arrow keys to move the paddle!\n\nlet ball_x = 210\nlet ball_y = 80\nlet vx = 4\nlet vy = 3\nlet paddle_x = 165\nlet score = 0\n\nrepeat 300 times:\n    if key_down(\"ArrowLeft\") and paddle_x > 10:\n        paddle_x = paddle_x - 7\n    if key_down(\"ArrowRight\") and paddle_x < 320:\n        paddle_x = paddle_x + 7\n\n    ball_x = ball_x + vx\n    ball_y = ball_y + vy\n\n    if ball_x is at most 12 or ball_x is at least 408:\n        vx = -vx\n    if ball_y is at most 12:\n        vy = -vy\n\n    # Bounce off paddle\n    if ball_y is at least 206 and ball_y is at most 218 and ball_x is at least paddle_x and ball_x is at most paddle_x + 90 and vy > 0:\n        vy = -vy\n        score = score + 1\n\n    if ball_y > 235:\n        clear_screen(\"#0f172a\")\n        draw_text(135, 115, \"Game Over! Score: {score}\", \"#f87171\")\n        break\n\n    clear_screen(\"#0f172a\")\n    draw_rect(paddle_x, 215, 90, 12, \"#38bdf8\")\n    draw_circle(ball_x, ball_y, 10, \"#34d399\")\n    draw_text(14, 24, \"Score: {score}\", \"#e2e8f0\")\n    wait(20)\n","sampleInputs":[]}];
+  const OFFLINE_LESSONS = [{"id":"lesson-1","title":"1. Hello & Ask","description":"Collect user input with ask(), use plain-English types, and {expression} interpolation.","goal":"Click Run to try it, then click Check Challenge to verify your program greets any name and prints age + 1!","code":"let name: text = trim(ask(\"What is your name? \"))\nlet age: whole = whole(ask(\"How old are you? \"))\n\nprint(\"Nice to meet you, {name}!\")\nprint(\"Next year you will be {age + 1}.\")","sampleInputs":["Ada","14"],"challenge":{"prompt":"Must greet the entered name and print age + 1.","testInputs":["Bright","15"],"requiredSubstrings":["Bright","16"],"hint":"Keep both ask() prompts and print both the entered name and {age + 1}."}},{"id":"lesson-2","title":"2. Decisions","description":"if / elif / else with natural comparisons: is, is not, at least, at most.","goal":"Change 'score' to 100 so your program prints 'Perfect score!', then click Check Challenge.","code":"let score = 88\nlet mode = \"practice\"\n\nif score is 100:\n    print(\"Perfect score!\")\nelif score is at least 80:\n    print(\"Great job! You passed with {score}.\")\nelse:\n    print(\"Keep practicing!\")\n\nif mode is not \"exam\":\n    print(\"Practice mode: unlimited tries!\")","sampleInputs":[],"challenge":{"prompt":"Update 'score' so the output prints 'Perfect score!'.","requiredSubstrings":["Perfect score!"],"hint":"Set 'let score = 100' on line 1!"}},{"id":"lesson-3","title":"3. Loops & Ranges","description":"repeat N times: and inclusive 'to' ranges like 1 to 5.","goal":"Update the 'for' loop to sum 1 to 10 (total = 55), then click Check Challenge!","code":"repeat 3 times:\n    print(\"Phantom makes loops easy!\")\n\nlet total = 0\nfor n in 1 to 5:\n    total = total + n\nprint(\"Sum is {total}\")","sampleInputs":[],"challenge":{"prompt":"Sum 1 to 10 so the output includes '55'.","requiredSubstrings":["55"],"hint":"Change 'for n in 1 to 5:' to 'for n in 1 to 10:'."}},{"id":"lesson-4","title":"4. Functions & When","description":"Typed functions and clean 'when' branching with ranges.","goal":"Test or customize grade_label(score) so grade_label(75) returns a 'C' grade.","code":"fn grade_label(score: whole) -> text:\n    when score:\n        is 90 to 100:\n            return \"A — Awesome!\"\n        is 80 to 89:\n            return \"B — Great job!\"\n        is 70 to 79:\n            return \"C — Good effort!\"\n        otherwise:\n            return \"Keep going!\"\n\nfor s in [95, 82, 74, 58]:\n    print(\"Score {s}: {grade_label(s)}\")","sampleInputs":[],"challenge":{"prompt":"grade_label(75) must return a 'C' grade.","appendCode":"\nprint(\"GRADE75:\" + grade_label(75))","requiredSubstrings":["GRADE75:C"],"hint":"Ensure 'when score:' returns a string starting with 'C' for scores 70 to 79."}},{"id":"lesson-5","title":"5. Lists & Dicts","description":"list of T, dict of K to V, push, keys, and contains.","goal":"Add points[\"art\"] = 92 (any score) to the dictionary, then click Check Challenge!","code":"let points: dict of text to whole = {\n    \"math\": 95,\n    \"science\": 90\n}\npoints[\"coding\"] = 100\n\nfor subject in keys(points):\n    print(\"{upper(subject)}: {points[subject]}\")\n\nlet tags = split(\"fast,clean,typed\", \",\")\nprint(\"Contains clean? {contains(tags, \"clean\")}\")","sampleInputs":[],"challenge":{"prompt":"Include an 'art' entry in 'points' so 'ART:' is printed.","requiredSubstrings":["ART:","Contains clean? true"],"hint":"Add `points[\"art\"] = 92` before the `for subject in keys(points):` loop."}},{"id":"lesson-6","title":"6. Records & Try/Catch","description":"Custom record types, module imports, and safe try/catch error handling.","goal":"Change whole(\"oops\") to whole(\"42\") inside try: so it prints 42, then click Check Challenge!","code":"import \"math_utils.ph\"\n\nlet ada = Student(\"Ada\", 96)\nprint(\"{ada.name} -> grade {letter_grade(ada.score)}\")\n\ntry:\n    let parsed = whole(\"oops\")\n    print(parsed)\ncatch err:\n    print(\"Safely caught error: {err}\")","sampleInputs":[],"challenge":{"prompt":"Parse '42' inside the try block so 42 is printed.","requiredSubstrings":["Ada -> grade A","42"],"hint":"Change `whole(\"oops\")` to `whole(\"42\")` inside the `try:` block."}},{"id":"project-quiz","title":"Project: Study Quiz","description":"Interactive quiz using records, dicts, and ask().","goal":"Click Run and answer right inside the terminal (or click Fill Demo Answers).","code":"# Interactive Student Quiz App in Phantom\n\nrecord Question:\n    prompt: text\n    answer: text\n    topic: text\n\nlet questions: list of Question = [\n    Question(\"What keyword creates a custom data type in Phantom?\", \"record\", \"syntax\"),\n    Question(\"What does 1 to 3 evaluate to? (write as [a, b, c])\", \"[1, 2, 3]\", \"ranges\"),\n    Question(\"Which type holds whole numbers in Phantom?\", \"whole\", \"types\"),\n    Question(\"What keyword handles errors safely alongside 'try'?\", \"catch\", \"safety\")\n]\n\nlet topic_scores: dict of text to whole = {}\nlet correct = 0\n\nprint(\"=== Phantom Study Quiz ===\")\nprint(\"Answer {len(questions)} quick questions!\\n\")\n\nfor q in questions:\n    print(\"[{upper(q.topic)}] {q.prompt}\")\n    let reply = lower(trim(ask(\"Your answer: \")))\n\n    if not has_key(topic_scores, q.topic):\n        topic_scores[q.topic] = 0\n\n    if reply is lower(q.answer):\n        print(\"Correct!\\n\")\n        correct = correct + 1\n        topic_scores[q.topic] = topic_scores[q.topic] + 1\n    else:\n        print(\"Not quite — the answer is '{q.answer}'.\\n\")\n\nprint(\"=== Final Score: {correct} / {len(questions)} ===\")\nfor topic in keys(topic_scores):\n    print(\"  {topic}: {topic_scores[topic]} point(s)\")\n","sampleInputs":["record","[1, 2, 3]","whole","catch"]},{"id":"project-adventure","title":"Project: Adventure","description":"Text adventure game using dict, when, and contains().","goal":"Explore the hallway, lab, and rooftop garden with commands like north, take, bag, east!","code":"# Mini Text Adventure Game in Phantom\n\nlet descriptions: dict of text to text = {\n    \"hall\": \"You are in a sunlit school hallway. A door leads 'north' to the Lab.\",\n    \"lab\": \"You are in the Computer Lab! A shiny 'key' sits on a desk. 'south' returns to the Hallway, 'east' goes to the Roof.\",\n    \"roof\": \"You stepped onto the rooftop garden! Fresh air and city views everywhere.\"\n}\n\nlet room = \"hall\"\nlet inventory: list of text = []\n\nprint(\"=== The Phantom School Adventure ===\")\nprint(\"Commands: look, north, south, east, take, bag, quit\\n\")\nprint(descriptions[room])\n\nwhile true:\n    let cmd = lower(trim(ask(\"\\n> \")))\n\n    when cmd:\n        is \"quit\", \"exit\":\n            print(\"Thanks for playing!\")\n            break\n        is \"look\":\n            print(descriptions[room])\n        is \"north\":\n            if room is \"hall\":\n                room = \"lab\"\n                print(descriptions[room])\n            else:\n                print(\"You can't go north from here.\")\n        is \"south\":\n            if room is \"lab\":\n                room = \"hall\"\n                print(descriptions[room])\n            else:\n                print(\"You can't go south from here.\")\n        is \"east\":\n            if room is \"lab\":\n                if contains(inventory, \"key\"):\n                    room = \"roof\"\n                    print(\"You unlock the door with your key!\")\n                    print(descriptions[room])\n                else:\n                    print(\"The roof door is locked. Maybe look around the lab?\")\n            else:\n                print(\"There is no door to the east here.\")\n        is \"take\":\n            if room is \"lab\" and not contains(inventory, \"key\"):\n                push(inventory, \"key\")\n                print(\"You picked up the shiny key!\")\n            else:\n                print(\"Nothing here to take.\")\n        is \"bag\", \"inventory\":\n            if len(inventory) is 0:\n                print(\"Your bag is empty.\")\n            else:\n                print(\"Bag: {join(inventory, \", \")}\")\n        otherwise:\n            print(\"I don't understand '{cmd}'. Try: look, north, south, east, take, bag, quit.\")\n","sampleInputs":["north","take","bag","east","quit"]},{"id":"project-guess","title":"Project: Guess Game","description":"Guess the secret number between 1 and 20.","goal":"Play right inside the Interactive Terminal!","code":"# Interactive Guess-the-Number Game in Phantom\n\nlet secret = random(1, 20)\nlet tries = 0\nlet won = false\n\nprint(\"I picked a secret number between 1 and 20!\")\nprint(\"You have 5 guesses. Good luck!\")\n\nrepeat 5 times:\n    tries = tries + 1\n    let raw = ask(\"Guess #{tries}: \")\n    let guess = whole(raw)\n\n    if guess is secret:\n        print(\"You got it in {tries} tries! The number was {secret}.\")\n        won = true\n        break\n    elif guess < secret:\n        print(\"Too low!\")\n    else:\n        print(\"Too high!\")\n\nif not won:\n    print(\"Out of guesses! The secret number was {secret}.\")\n","sampleInputs":["10","15","12","8","5"]},{"id":"project-canvas","title":"Project: 2D Bounce Game","description":"2D canvas graphics, animation loop with wait(), and Arrow-key controls.","goal":"Click Run, then click outside the code box and use Left/Right Arrow keys to bounce the ball!","code":"# 2D Bouncing Ball & Interactive Paddle Demo\n# Use Left / Right Arrow keys to move the paddle!\n\nlet ball_x = 210\nlet ball_y = 80\nlet vx = 4\nlet vy = 3\nlet paddle_x = 165\nlet score = 0\n\nrepeat 300 times:\n    if key_down(\"ArrowLeft\") and paddle_x > 10:\n        paddle_x = paddle_x - 7\n    if key_down(\"ArrowRight\") and paddle_x < 320:\n        paddle_x = paddle_x + 7\n\n    ball_x = ball_x + vx\n    ball_y = ball_y + vy\n\n    if ball_x is at most 12 or ball_x is at least 408:\n        vx = -vx\n    if ball_y is at most 12:\n        vy = -vy\n\n    # Bounce off paddle\n    if ball_y is at least 206 and ball_y is at most 218 and ball_x is at least paddle_x and ball_x is at most paddle_x + 90 and vy > 0:\n        vy = -vy\n        score = score + 1\n\n    if ball_y > 235:\n        clear_screen(\"#0f172a\")\n        draw_text(135, 115, \"Game Over! Score: {score}\", \"#f87171\")\n        break\n\n    clear_screen(\"#0f172a\")\n    draw_rect(paddle_x, 215, 90, 12, \"#38bdf8\")\n    draw_circle(ball_x, ball_y, 10, \"#34d399\")\n    draw_text(14, 24, \"Score: {score}\", \"#e2e8f0\")\n    wait(20)\n","sampleInputs":[]}];
   const VIRTUAL_FILES = {"math_utils.ph":"# Reusable module demonstrating records and 'when' branching\n\nrecord Student:\n    name: text\n    score: whole\n\nfn letter_grade(score: whole) -> text:\n    when score:\n        is 90 to 100:\n            return \"A\"\n        is 80 to 89:\n            return \"B\"\n        is 70 to 79:\n            return \"C\"\n        is 60 to 69:\n            return \"D\"\n        otherwise:\n            return \"F\"\n\nfn passed(score: whole) -> bool:\n    return score is at least 60\n"};
   const memoryLoader = createMemoryModuleLoader(VIRTUAL_FILES);
+  const browserFiles = new Map();
+
+  const browserFileDriver = {
+    readFile(path) {
+      const key = "phantom.fs.v1." + path;
+      if (browserFiles.has(path)) return browserFiles.get(path);
+      if (typeof global.localStorage !== "undefined") {
+        const stored = global.localStorage.getItem(key);
+        if (stored !== null) return stored;
+      }
+      if (VIRTUAL_FILES[path] !== undefined) return VIRTUAL_FILES[path];
+      throw new Error("File not found in browser storage: " + path);
+    },
+    writeFile(path, content) {
+      browserFiles.set(path, content);
+      if (typeof global.localStorage !== "undefined") {
+        try {
+          global.localStorage.setItem("phantom.fs.v1." + path, content);
+        } catch {}
+      }
+    },
+  };
 
   global.PhantomOffline = {
     lessons: OFFLINE_LESSONS,
     virtualFiles: VIRTUAL_FILES,
+    format(code) {
+      try {
+        return { ok: true, formatted: formatSource(code) };
+      } catch (err) {
+        if (err instanceof PhantomError) {
+          return {
+            ok: false,
+            phase: err.phase,
+            message: err.message,
+            formattedError: formatError(err, code, "playground.ph"),
+          };
+        }
+        return { ok: false, phase: "Error", message: String(err) };
+      }
+    },
     check(code) {
       try {
         checkCore(code, { baseDir: ".", moduleLoader: memoryLoader });
@@ -5765,6 +6173,7 @@ async function runCore(source        , options                 = {})            
           baseDir: ".",
           moduleLoader: memoryLoader,
           canvas: opts.canvas,
+          files: opts.files || browserFileDriver,
           maxSteps: 200000,
           yieldEverySteps: typeof global.setTimeout === "function" ? 1000 : undefined,
           shouldAbort: opts.shouldAbort,
@@ -5853,6 +6262,8 @@ async function runCore(source        , options                 = {})            
     const progressFillEl = document.getElementById("progressFill");
     const progressTextEl = document.getElementById("progressText");
     const completeBtn = document.getElementById("completeBtn");
+    const challengeBtn = document.getElementById("challengeBtn");
+    const formatBtn = document.getElementById("formatBtn");
     const resetBtn = document.getElementById("resetBtn");
     const downloadBtn = document.getElementById("downloadBtn");
     const demoInputsBtn = document.getElementById("demoInputsBtn");
@@ -5964,6 +6375,7 @@ async function runCore(source        , options                 = {})            
         completeBtn.classList.toggle("completed", isDone);
         completeBtn.textContent = isDone ? "Completed ✓" : "Mark Complete";
         demoInputsBtn.disabled = !(activeLesson.sampleInputs && activeLesson.sampleInputs.length > 0);
+        challengeBtn.style.display = activeLesson.challenge ? "inline-block" : "none";
       }
     }
 
@@ -5987,9 +6399,9 @@ async function runCore(source        , options                 = {})            
     const HL_BOOLS = new Set(["true", "false"]);
     const HL_BUILTINS = new Set([
       "print", "ask", "len", "push", "pop", "range", "random", "round", "min", "max",
-      "split", "join", "trim", "upper", "lower", "contains", "has_key", "keys", "values",
-      "remove", "clear_screen", "draw_rect", "draw_circle", "draw_line", "draw_text",
-      "wait", "key_down", "type_of", "clock"
+      "abs", "sqrt", "split", "join", "trim", "upper", "lower", "contains", "has_key",
+      "keys", "values", "remove", "read_file", "write_file", "clear_screen", "draw_rect",
+      "draw_circle", "draw_line", "draw_text", "wait", "key_down", "type_of", "clock"
     ]);
 
     function escapeHtml(str) {
@@ -6229,8 +6641,73 @@ async function runCore(source        , options                 = {})            
     function setRunningState(running) {
       runBtn.disabled = running;
       checkBtn.disabled = running;
+      formatBtn.disabled = running;
+      challengeBtn.disabled = running;
       stopBtn.disabled = !running;
     }
+
+    formatBtn.addEventListener("click", () => {
+      const res = window.PhantomOffline.format(codeEl.value);
+      if (res.ok) {
+        codeEl.value = res.formatted;
+        syncEditorHighlight();
+        if (activeLesson) {
+          try {
+            localStorage.setItem(codeStorageKey(activeLesson.id), codeEl.value);
+          } catch {}
+        }
+        statusEl.textContent = "Formatted";
+        statusEl.className = "status-ok";
+      } else {
+        statusEl.textContent = res.phase || "Error";
+        statusEl.className = "status-err";
+        outputEl.innerHTML = "";
+        appendTerminalLine(res.formattedError || res.message || "Could not format code.", "status-err");
+      }
+    });
+
+    async function runChallenge() {
+      if (!activeLesson || !activeLesson.challenge) return;
+      stopRunning();
+      setRunningState(true);
+      statusEl.textContent = "Grading challenge...";
+      statusEl.className = "";
+      outputEl.innerHTML = "";
+
+      const ch = activeLesson.challenge;
+      const testCode = codeEl.value + (ch.appendCode || "");
+      const testInputs = Array.isArray(ch.testInputs) ? [...ch.testInputs] : [];
+
+      try {
+        const res = await window.PhantomOffline.run(testCode, { inputs: testInputs });
+        if (!res.ok) {
+          statusEl.textContent = "Challenge not passed yet";
+          statusEl.className = "status-err";
+          appendTerminalLine("Fix this error first:\n" + (res.formatted || res.message), "status-err");
+          appendTerminalLine("\nHint: " + ch.hint, "hint");
+          return;
+        }
+        const joined = (res.output || []).join("\n");
+        const missing = (ch.requiredSubstrings || []).filter((sub) => !joined.includes(sub));
+        if (missing.length === 0) {
+          completed.add(activeLesson.id);
+          saveCompleted();
+          updateProgressUI();
+          statusEl.textContent = "Challenge Passed ★";
+          statusEl.className = "status-ok";
+          appendTerminalLine("★ Challenge Passed! Great work — lesson marked complete.", "status-ok");
+        } else {
+          statusEl.textContent = "Try again";
+          statusEl.className = "status-err";
+          appendTerminalLine("Almost there! Your code ran, but did not match the challenge goal yet.", "status-err");
+          appendTerminalLine("Hint: " + ch.hint, "hint");
+        }
+      } finally {
+        setRunningState(false);
+      }
+    }
+
+    challengeBtn.addEventListener("click", () => void runChallenge());
 
     async function runCheck() {
       stopRunning();
