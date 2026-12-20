@@ -79,3 +79,8 @@ phantom check examples/showcase.ph
 - [src/playground_server.ts](src/playground_server.ts) & [playground/index.html](playground/index.html) — Local Browser Playground
 - [editors/vscode-phantom](editors/vscode-phantom) — VS Code language extension
 - [src/cli.ts](src/cli.ts) — CLI & interactive REPL
+---
+
+## Author & Portfolio
+
+Built by **Bright Bentum Eshun (DEV CYPHER)** — explore more projects and technical writing at **[https://phantom-cypher.github.io/](https://phantom-cypher.github.io/)**.
