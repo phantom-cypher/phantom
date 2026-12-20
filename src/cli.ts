@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import * as readline from "node:readline";
 import { buildOfflinePlaygroundHtml } from "../scripts/build_offline.ts";
+import { formatSource } from "./formatter.ts";
 import { startPlaygroundServer } from "./playground_server.ts";
 import {
   PhantomError,
@@ -27,6 +28,7 @@ function printHelp(): void {
       "Usage:",
       "  phantom run [--vm] <file.ph>  Type-check and execute (use --vm for bytecode VM)",
       "  phantom check <file.ph>       Type-check a Phantom file without executing",
+      "  phantom fmt [--check] <file>  Format a Phantom file cleanly",
       "  phantom repl                  Start the interactive REPL",
       "  phantom playground [port]     Launch the browser playground (default port 4173)",
       "  phantom build-offline         Build standalone dist/phantom-offline.html",
@@ -271,6 +273,37 @@ async function main() {
     process.exitCode = await runFile(fileArg, false, useVm ? "vm" : "tree");
   } else if (args[0] === "check" && args[1]) {
     process.exitCode = await runFile(args[1], true);
+  } else if (args[0] === "fmt") {
+    const checkMode = args.includes("--check");
+    const fileArg = args.slice(1).find((a) => !a.startsWith("-"));
+    if (!fileArg) {
+      printHelp();
+      process.exitCode = 1;
+      return;
+    }
+    const fullPath = resolve(fileArg);
+    const source = readFileSync(fullPath, "utf8");
+    try {
+      const formatted = formatSource(source);
+      if (checkMode) {
+        if (formatted !== source) {
+          console.error(`Needs formatting: ${fileArg}`);
+          process.exitCode = 1;
+        } else {
+          console.log(`OK: ${fileArg} is formatted.`);
+        }
+      } else {
+        writeFileSync(fullPath, formatted, "utf8");
+        console.log(`Formatted ${fileArg}`);
+      }
+    } catch (err) {
+      if (err instanceof PhantomError) {
+        console.error(formatError(err, source, fileArg));
+        process.exitCode = 1;
+      } else {
+        throw err;
+      }
+    }
   } else if (!args[0]!.startsWith("-")) {
     process.exitCode = await runFile(args[0]!, false);
   } else {

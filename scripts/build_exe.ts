@@ -20,6 +20,7 @@ const CLI_FILES = [
   "src/bytecode.ts",
   "src/compiler.ts",
   "src/vm.ts",
+  "src/formatter.ts",
   "src/core.ts",
   "src/phantom.ts",
   "src/lessons.ts",

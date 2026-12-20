@@ -1,4 +1,4 @@
-import { readFileSync, readSync } from "node:fs";
+import { readFileSync, readSync, writeFileSync } from "node:fs";
 import { dirname, extname, resolve } from "node:path";
 import { PhantomError, formatError } from "./diagnostics.ts";
 import { tokenize } from "./lexer.ts";
@@ -11,6 +11,7 @@ import {
   Interpreter,
   createGlobalRuntimeEnv,
   formatRuntimeValue,
+  type FileDriver,
   type InterpreterOptions,
   type RuntimeEnv,
   type RuntimeValue,
@@ -57,10 +58,23 @@ export function readLineFromStdin(): string {
 
 const DEFAULT_NODE_LOADER = createNodeModuleLoader();
 
-function withNodeDefaults(options: InterpreterOptions = {}): InterpreterOptions {
+export function createNodeFileDriver(baseDir: string): FileDriver {
   return {
-    baseDir: process.cwd(),
+    readFile(filePath: string): string {
+      return readFileSync(resolve(baseDir, filePath), "utf8");
+    },
+    writeFile(filePath: string, content: string): void {
+      writeFileSync(resolve(baseDir, filePath), content, "utf8");
+    },
+  };
+}
+
+function withNodeDefaults(options: InterpreterOptions = {}): InterpreterOptions {
+  const baseDir = options.baseDir ?? process.cwd();
+  return {
+    baseDir,
     moduleLoader: DEFAULT_NODE_LOADER,
+    files: options.files ?? createNodeFileDriver(baseDir),
     promptWriter: (text: string) => process.stdout.write(text),
     stdin: readLineFromStdin,
     ...options,

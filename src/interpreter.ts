@@ -133,11 +133,17 @@ export interface CanvasDriver {
   isKeyDown?(key: string): boolean;
 }
 
+export interface FileDriver {
+  readFile(path: string): string;
+  writeFile(path: string, content: string): void;
+}
+
 export interface InterpreterOptions {
   stdout?: (line: string) => void;
   promptWriter?: (text: string) => void;
   stdin?: (promptText: string) => string | Promise<string>;
   canvas?: CanvasDriver;
+  files?: FileDriver;
   baseDir?: string;
   moduleLoader?: ModuleLoader;
   loadedModules?: Map<string, RuntimeEnv>;
@@ -263,6 +269,47 @@ export function createGlobalRuntimeEnv(options: InterpreterOptions = {}): Runtim
   };
   register("min", minOrMax(true));
   register("max", minOrMax(false));
+
+  register("abs", (args) => {
+    const val = args[0]!;
+    if (val.kind === "int") return { kind: "int", value: Math.abs(val.value) };
+    if (val.kind === "float") return { kind: "float", value: Math.abs(val.value) };
+    return val;
+  });
+
+  register("sqrt", (args, span) => {
+    const val = args[0]! as { kind: "int" | "float"; value: number };
+    if (val.value < 0) {
+      throw new PhantomError("RuntimeError", `Cannot take square root of negative number (${val.value}).`, span);
+    }
+    return { kind: "float", value: Math.sqrt(val.value) };
+  });
+
+  register("read_file", (args, span) => {
+    if (!options.files) {
+      throw new PhantomError("RuntimeError", "File reading is not available in this environment.", span);
+    }
+    const path = (args[0]! as { kind: "str"; value: string }).value;
+    try {
+      return { kind: "str", value: options.files.readFile(path) };
+    } catch (err) {
+      throw new PhantomError("RuntimeError", `Could not read file '${path}': ${(err as Error).message}`, span);
+    }
+  });
+
+  register("write_file", (args, span) => {
+    if (!options.files) {
+      throw new PhantomError("RuntimeError", "File writing is not available in this environment.", span);
+    }
+    const path = (args[0]! as { kind: "str"; value: string }).value;
+    const content = (args[1]! as { kind: "str"; value: string }).value;
+    try {
+      options.files.writeFile(path, content);
+      return V_VOID;
+    } catch (err) {
+      throw new PhantomError("RuntimeError", `Could not write file '${path}': ${(err as Error).message}`, span);
+    }
+  });
 
   register("split", (args) => {
     const strVal = (args[0]! as { kind: "str"; value: string }).value;

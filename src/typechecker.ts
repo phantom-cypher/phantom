@@ -121,6 +121,8 @@ const BUILTIN_NAMES = [
   "round",
   "min",
   "max",
+  "abs",
+  "sqrt",
   "split",
   "join",
   "trim",
@@ -131,6 +133,8 @@ const BUILTIN_NAMES = [
   "keys",
   "values",
   "remove",
+  "read_file",
+  "write_file",
   "clear_screen",
   "draw_rect",
   "draw_circle",
@@ -1263,6 +1267,39 @@ export class TypeChecker {
           );
         }
         return leftT;
+      }
+      case "abs": {
+        checkArgCount(1);
+        const t = this.checkExpr(args[0]!, env);
+        if (t.kind !== "int" && t.kind !== "float") {
+          throw new PhantomError("TypeError", `'abs' requires 'whole' or 'decimal', got '${formatType(t)}'.`, args[0]!.span);
+        }
+        return t;
+      }
+      case "sqrt": {
+        checkArgCount(1);
+        const t = this.checkExpr(args[0]!, env);
+        if (t.kind !== "int" && t.kind !== "float") {
+          throw new PhantomError("TypeError", `'sqrt' requires 'whole' or 'decimal', got '${formatType(t)}'.`, args[0]!.span);
+        }
+        return T_FLOAT;
+      }
+      case "read_file": {
+        checkArgCount(1);
+        const p = this.checkExpr(args[0]!, env, T_STR);
+        if (!typesEqual(p, T_STR)) {
+          throw new PhantomError("TypeError", `'read_file' expects path 'text', got '${formatType(p)}'.`, args[0]!.span);
+        }
+        return T_STR;
+      }
+      case "write_file": {
+        checkArgCount(2);
+        const p = this.checkExpr(args[0]!, env, T_STR);
+        const c = this.checkExpr(args[1]!, env, T_STR);
+        if (!typesEqual(p, T_STR) || !typesEqual(c, T_STR)) {
+          throw new PhantomError("TypeError", `'write_file' expects (text, text).`, span);
+        }
+        return T_VOID;
       }
       case "split": {
         checkArgCount(2);

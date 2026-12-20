@@ -102,7 +102,7 @@
     },
     "builtins": {
       "name": "support.function.builtin.phantom",
-      "match": "\\b(print|ask|len|push|pop|range|random|round|min|max|split|join|trim|upper|lower|contains|has_key|keys|values|remove|clear_screen|draw_rect|draw_circle|draw_line|draw_text|wait|key_down|type_of|clock)\\b"
+      "match": "\\b(print|ask|len|push|pop|range|random|round|min|max|abs|sqrt|split|join|trim|upper|lower|contains|has_key|keys|values|remove|read_file|write_file|clear_screen|draw_rect|draw_circle|draw_line|draw_text|wait|key_down|type_of|clock)\\b"
     },
     "booleans": {
       "name": "constant.language.boolean.phantom",

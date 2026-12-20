@@ -18,6 +18,7 @@ const CORE_FILES = [
   "src/bytecode.ts",
   "src/compiler.ts",
   "src/vm.ts",
+  "src/formatter.ts",
   "src/core.ts",
 ];
 
@@ -47,10 +48,47 @@ export function buildOfflineRuntimeJs(): string {
   const OFFLINE_LESSONS = ${safeLessonsJson};
   const VIRTUAL_FILES = ${safeVirtualJson};
   const memoryLoader = createMemoryModuleLoader(VIRTUAL_FILES);
+  const browserFiles = new Map();
+
+  const browserFileDriver = {
+    readFile(path) {
+      const key = "phantom.fs.v1." + path;
+      if (browserFiles.has(path)) return browserFiles.get(path);
+      if (typeof global.localStorage !== "undefined") {
+        const stored = global.localStorage.getItem(key);
+        if (stored !== null) return stored;
+      }
+      if (VIRTUAL_FILES[path] !== undefined) return VIRTUAL_FILES[path];
+      throw new Error("File not found in browser storage: " + path);
+    },
+    writeFile(path, content) {
+      browserFiles.set(path, content);
+      if (typeof global.localStorage !== "undefined") {
+        try {
+          global.localStorage.setItem("phantom.fs.v1." + path, content);
+        } catch {}
+      }
+    },
+  };
 
   global.PhantomOffline = {
     lessons: OFFLINE_LESSONS,
     virtualFiles: VIRTUAL_FILES,
+    format(code) {
+      try {
+        return { ok: true, formatted: formatSource(code) };
+      } catch (err) {
+        if (err instanceof PhantomError) {
+          return {
+            ok: false,
+            phase: err.phase,
+            message: err.message,
+            formattedError: formatError(err, code, "playground.ph"),
+          };
+        }
+        return { ok: false, phase: "Error", message: String(err) };
+      }
+    },
     check(code) {
       try {
         checkCore(code, { baseDir: ".", moduleLoader: memoryLoader });
@@ -79,6 +117,7 @@ export function buildOfflineRuntimeJs(): string {
           baseDir: ".",
           moduleLoader: memoryLoader,
           canvas: opts.canvas,
+          files: opts.files || browserFileDriver,
           maxSteps: 200000,
           yieldEverySteps: typeof global.setTimeout === "function" ? 1000 : undefined,
           shouldAbort: opts.shouldAbort,

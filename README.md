@@ -58,7 +58,9 @@ phantom check examples/showcase.ph
 - **Plain-English static types** (with classic aliases):
   - `whole` (`int`), `decimal` (`float`), `text` (`str`), `bool` (`flag`), `void` (`nothing`)
   - `list of T` (`list[T]`), `dict of K to V` (`dict[K, V]`), `fn(T1, T2) -> R`, and custom `record` types
-- **Built-ins**: `print`, `ask`, `len`, `push`, `pop`, `range`, `random`, `round`, `min`, `max`, `split`, `join`, `trim`, `upper`, `lower`, `contains`, `has_key`, `keys`, `values`, `remove`, `text`/`str`, `whole`/`int`, `decimal`/`float`, `type_of`, `clock`
+- **Built-ins**: `print`, `ask`, `len`, `push`, `pop`, `range`, `random`, `round`, `min`, `max`, `abs`, `sqrt`, `split`, `join`, `trim`, `upper`, `lower`, `contains`, `has_key`, `keys`, `values`, `remove`, `read_file`, `write_file`, `text`/`str`, `whole`/`int`, `decimal`/`float`, `type_of`, `clock`
+- **Code Formatter**: `phantom fmt <file.ph>` (or `phantom fmt --check <file.ph>`) and Playground **Format** button
+- **Auto-Graded Challenges**: Interactive **Check Challenge ★** grading for guided lessons in the Playground
 - **2D Canvas & Games** (in Playground): `clear_screen`, `draw_rect`, `draw_circle`, `draw_line`, `draw_text`, `wait`, `key_down`
 - **Dual Engines**: Default tree-walking interpreter plus a Bytecode Compiler & Stack VM (`phantom run --vm <file.ph>`)
 - **VS Code Extension**: Syntax highlighting, auto-indent, and snippets in [editors/vscode-phantom](editors/vscode-phantom)

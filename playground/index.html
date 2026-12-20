@@ -457,6 +457,7 @@
     <div class="actions">
       <span class="hint">Ctrl+Enter to Run</span>
       <button id="toggleCanvasBtn" type="button">Canvas</button>
+      <button id="formatBtn" type="button">Format</button>
       <button id="checkBtn" type="button">Check Types</button>
       <button id="stopBtn" class="stop-btn" type="button" disabled>Stop</button>
       <button id="runBtn" class="primary" type="button">Run &#9654;</button>
@@ -468,6 +469,7 @@
   <div class="goal-banner">
     <div><strong>Try it:</strong> <span id="lessonGoal">Pick a lesson above to begin.</span></div>
     <div class="goal-actions">
+      <button id="challengeBtn" class="done-btn" type="button">Check Challenge &#9733;</button>
       <button id="completeBtn" class="done-btn" type="button">Mark Complete</button>
       <button id="resetBtn" type="button">Reset Lesson</button>
       <button id="downloadBtn" type="button">Save .ph</button>
@@ -543,6 +545,8 @@
     const progressFillEl = document.getElementById("progressFill");
     const progressTextEl = document.getElementById("progressText");
     const completeBtn = document.getElementById("completeBtn");
+    const challengeBtn = document.getElementById("challengeBtn");
+    const formatBtn = document.getElementById("formatBtn");
     const resetBtn = document.getElementById("resetBtn");
     const downloadBtn = document.getElementById("downloadBtn");
     const demoInputsBtn = document.getElementById("demoInputsBtn");
@@ -654,6 +658,7 @@
         completeBtn.classList.toggle("completed", isDone);
         completeBtn.textContent = isDone ? "Completed ✓" : "Mark Complete";
         demoInputsBtn.disabled = !(activeLesson.sampleInputs && activeLesson.sampleInputs.length > 0);
+        challengeBtn.style.display = activeLesson.challenge ? "inline-block" : "none";
       }
     }
 
@@ -677,9 +682,9 @@
     const HL_BOOLS = new Set(["true", "false"]);
     const HL_BUILTINS = new Set([
       "print", "ask", "len", "push", "pop", "range", "random", "round", "min", "max",
-      "split", "join", "trim", "upper", "lower", "contains", "has_key", "keys", "values",
-      "remove", "clear_screen", "draw_rect", "draw_circle", "draw_line", "draw_text",
-      "wait", "key_down", "type_of", "clock"
+      "abs", "sqrt", "split", "join", "trim", "upper", "lower", "contains", "has_key",
+      "keys", "values", "remove", "read_file", "write_file", "clear_screen", "draw_rect",
+      "draw_circle", "draw_line", "draw_text", "wait", "key_down", "type_of", "clock"
     ]);
 
     function escapeHtml(str) {
@@ -919,8 +924,73 @@
     function setRunningState(running) {
       runBtn.disabled = running;
       checkBtn.disabled = running;
+      formatBtn.disabled = running;
+      challengeBtn.disabled = running;
       stopBtn.disabled = !running;
     }
+
+    formatBtn.addEventListener("click", () => {
+      const res = window.PhantomOffline.format(codeEl.value);
+      if (res.ok) {
+        codeEl.value = res.formatted;
+        syncEditorHighlight();
+        if (activeLesson) {
+          try {
+            localStorage.setItem(codeStorageKey(activeLesson.id), codeEl.value);
+          } catch {}
+        }
+        statusEl.textContent = "Formatted";
+        statusEl.className = "status-ok";
+      } else {
+        statusEl.textContent = res.phase || "Error";
+        statusEl.className = "status-err";
+        outputEl.innerHTML = "";
+        appendTerminalLine(res.formattedError || res.message || "Could not format code.", "status-err");
+      }
+    });
+
+    async function runChallenge() {
+      if (!activeLesson || !activeLesson.challenge) return;
+      stopRunning();
+      setRunningState(true);
+      statusEl.textContent = "Grading challenge...";
+      statusEl.className = "";
+      outputEl.innerHTML = "";
+
+      const ch = activeLesson.challenge;
+      const testCode = codeEl.value + (ch.appendCode || "");
+      const testInputs = Array.isArray(ch.testInputs) ? [...ch.testInputs] : [];
+
+      try {
+        const res = await window.PhantomOffline.run(testCode, { inputs: testInputs });
+        if (!res.ok) {
+          statusEl.textContent = "Challenge not passed yet";
+          statusEl.className = "status-err";
+          appendTerminalLine("Fix this error first:\n" + (res.formatted || res.message), "status-err");
+          appendTerminalLine("\nHint: " + ch.hint, "hint");
+          return;
+        }
+        const joined = (res.output || []).join("\n");
+        const missing = (ch.requiredSubstrings || []).filter((sub) => !joined.includes(sub));
+        if (missing.length === 0) {
+          completed.add(activeLesson.id);
+          saveCompleted();
+          updateProgressUI();
+          statusEl.textContent = "Challenge Passed ★";
+          statusEl.className = "status-ok";
+          appendTerminalLine("★ Challenge Passed! Great work — lesson marked complete.", "status-ok");
+        } else {
+          statusEl.textContent = "Try again";
+          statusEl.className = "status-err";
+          appendTerminalLine("Almost there! Your code ran, but did not match the challenge goal yet.", "status-err");
+          appendTerminalLine("Hint: " + ch.hint, "hint");
+        }
+      } finally {
+        setRunningState(false);
+      }
+    }
+
+    challengeBtn.addEventListener("click", () => void runChallenge());
 
     async function runCheck() {
       stopRunning();

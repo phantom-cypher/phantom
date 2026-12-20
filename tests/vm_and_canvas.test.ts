@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { formatSource } from "../src/formatter.ts";
+import { loadLessonCatalog } from "../src/lessons.ts";
 import { PhantomError, checkSource, runSource } from "../src/phantom.ts";
 import type { CanvasDriver } from "../src/interpreter.ts";
 
@@ -155,4 +158,79 @@ test("VS Code extension manifests and grammars are valid JSON", () => {
     },
     (err: unknown) => err instanceof core.PhantomError && err.phase === "TypeError",
   );
+});
+
+test("abs, sqrt, read_file, and write_file work on both tree-walker and VM", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "phantom-files-"));
+  try {
+    const src = `
+let a = abs(-12)
+let b = abs(-3.5)
+let s = sqrt(16)
+write_file("note.txt", "a={a}, b={b}, s={s}")
+let content = read_file("note.txt")
+print(content)
+`;
+    const treeRes = await runSource(src, { engine: "tree", baseDir: dir });
+    const vmRes = await runSource(src, { engine: "vm", baseDir: dir });
+    assert.deepEqual(treeRes.output, ["a=12, b=3.5, s=4"]);
+    assert.deepEqual(vmRes.output, ["a=12, b=3.5, s=4"]);
+
+    await assert.rejects(
+      async () => await runSource(`print(sqrt(-4))`, { engine: "vm" }),
+      (err: unknown) => err instanceof PhantomError && err.phase === "RuntimeError",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("code formatter normalizes indentation and spacing while preserving comments and strings", () => {
+  const messy = [
+    "# Sample comment",
+    "fn  add( a:whole,b:whole ) ->whole:",
+    "  let d={\"x\":-5, \"y\":1+2}",
+    "  return a+b  # inline",
+    "",
+    "",
+    "print(add(3,4))",
+  ].join("\n");
+
+  const expected = [
+    "# Sample comment",
+    "fn add(a: whole, b: whole) -> whole:",
+    '    let d = {"x": -5, "y": 1 + 2}',
+    "    return a + b # inline",
+    "",
+    "print(add(3, 4))",
+    "",
+  ].join("\n");
+
+  assert.equal(formatSource(messy), expected);
+});
+
+test("auto-graded lesson challenges validate solved submissions cleanly", async () => {
+  const { lessons } = loadLessonCatalog(resolve("examples"));
+  const withChallenges = lessons.filter((l) => l.challenge);
+  assert.equal(withChallenges.length, 6);
+
+  // Verify Lesson 1 and Lesson 4 challenges pass when expected criteria are met
+  const l1 = withChallenges[0]!;
+  const l1Inputs = [...(l1.challenge!.testInputs ?? [])];
+  const l1Res = await runSource(l1.code, {
+    baseDir: resolve("examples"),
+    stdin: () => l1Inputs.shift() ?? "",
+    promptWriter: () => {},
+  });
+  for (const sub of l1.challenge!.requiredSubstrings) {
+    assert.ok(l1Res.output.join("\n").includes(sub));
+  }
+
+  const l4 = withChallenges[3]!;
+  const l4Res = await runSource(l4.code + (l4.challenge!.appendCode ?? ""), {
+    baseDir: resolve("examples"),
+  });
+  for (const sub of l4.challenge!.requiredSubstrings) {
+    assert.ok(l4Res.output.join("\n").includes(sub));
+  }
 });
