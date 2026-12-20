@@ -3,7 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>P.H.A.N.T.O.M. Playground — Learn at Your Own Pace</title>
+  <title>P.H.A.N.T.O.M. Programming Language — Online &amp; Offline Student Playground</title>
+  <meta name="description" content="P.H.A.N.T.O.M. (Plain Human Algorithmic Notation That Opens Minds) is a statically typed, human-readable programming language for students with an interactive online and offline playground, 2D canvas games, bytecode VM, and VS Code extension." />
+  <meta name="keywords" content="P.H.A.N.T.O.M., Phantom programming language, student programming language, learn coding, online playground, offline coding playground, statically typed scripting language, VS Code extension" />
+  <meta name="author" content="P.H.A.N.T.O.M. Contributors" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://phantom-cypher.github.io/phantom/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="P.H.A.N.T.O.M. — Plain Human Algorithmic Notation That Opens Minds" />
+  <meta property="og:description" content="A statically typed, plain-English programming language for students. Try P.H.A.N.T.O.M. free in your browser or offline with 2D canvas games and live interactive input." />
+  <meta property="og:url" content="https://phantom-cypher.github.io/phantom/" />
+  <meta property="og:image" content="https://phantom-cypher.github.io/phantom/assets/phantom-logo.svg" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="P.H.A.N.T.O.M. Programming Language &amp; Playground" />
+  <meta name="twitter:description" content="Code that reads like English: plain-English static types, inclusive ranges, records, 2D canvas games, and an offline playground." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "P.H.A.N.T.O.M. Programming Language",
+    "alternateName": "Plain Human Algorithmic Notation That Opens Minds",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows, macOS, Linux, Web",
+    "url": "https://phantom-cypher.github.io/phantom/",
+    "downloadUrl": "https://github.com/phantom-cypher/phantom/releases/tag/v0.1.0",
+    "softwareVersion": "0.1.0",
+    "license": "https://opensource.org/licenses/MIT",
+    "description": "A statically typed, human-readable programming language and self-paced learning playground designed for students."
+  }
+  </script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='28' fill='%230f172a' stroke='%2338bdf8' stroke-width='6'/%3E%3Cpath d='M64 22C42 22 28 37 28 59v39c0 4 5 6 8 3l9-8c2-2 5-2 7 0l9 8c2 2 4 2 6 0l9-8c2-2 5-2 7 0l9 8c3 3 8 1 8-3V59c0-22-14-37-36-37z' fill='%23e0f2fe'/%3E%3Crect x='38' y='47' width='52' height='22' rx='11' fill='%230f172a'/%3E%3Cpath d='M55 53l-8 5 8 5M73 53l8 5-8 5' fill='none' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <style>
     :root {
@@ -364,6 +392,30 @@
     .status-ok { color: var(--ok); }
     .status-err { color: var(--err); }
     .hint { color: var(--muted); font-size: 0.8rem; }
+    footer.seo-footer {
+      padding: 12px 20px;
+      background: var(--panel-alt);
+      border-top: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    footer.seo-footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    footer.seo-footer a:hover {
+      text-decoration: underline;
+    }
+    .footer-links {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
@@ -461,6 +513,18 @@
       </section>
     </div>
   </main>
+
+  <footer class="seo-footer">
+    <div>
+      <strong>P.H.A.N.T.O.M.</strong> — Plain Human Algorithmic Notation That Opens Minds: statically typed student programming language with plain-English types, 2D canvas games, and bytecode VM.
+    </div>
+    <nav class="footer-links" aria-label="P.H.A.N.T.O.M. Resources">
+      <a href="https://github.com/phantom-cypher/phantom" target="_blank" rel="noopener">GitHub Source</a>
+      <a href="https://marketplace.visualstudio.com/items?itemName=phantom-lang.phantom-lang" target="_blank" rel="noopener">VS Code Extension</a>
+      <a href="https://github.com/phantom-cypher/phantom/releases/tag/v0.1.0" target="_blank" rel="noopener">Download CLI &amp; Offline App</a>
+      <a href="https://github.com/phantom-cypher/phantom/blob/main/SPEC.md" target="_blank" rel="noopener">Language Spec</a>
+    </nav>
+  </footer>
 
   <!--PHANTOM_OFFLINE_RUNTIME-->
 
